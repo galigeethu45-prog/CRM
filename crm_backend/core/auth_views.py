@@ -1,0 +1,243 @@
+"""
+Authentication and User Management Views
+Registration, Email Verification, and Audit Logs
+(Profile and Password views live in views.py)
+"""
+from rest_framework import status, views, permissions
+from rest_framework.response import Response
+from rest_framework.decorators import api_view, permission_classes
+from django.contrib.auth import get_user_model
+from django.core.mail import send_mail
+from django.conf import settings
+from django.utils.crypto import get_random_string
+from .serializers import UserRegistrationSerializer, AuditLogSerializer, UserSerializer
+from .models import AuditLog
+from .audit import log_action
+
+User = get_user_model()
+
+
+class RegisterView(views.APIView):
+    """
+    User self-registration endpoint
+    POST /api/v1/register/
+    """
+    permission_classes = [permissions.AllowAny]
+
+    def post(self, request):
+        serializer = UserRegistrationSerializer(data=request.data)
+
+        if serializer.is_valid():
+            # Create user
+            user = serializer.save()
+
+            # Generate email verification token
+            verification_token = get_random_string(64)
+            user.email_verification_token = verification_token
+            user.email_verified = False
+            user.save()
+
+            # Send verification email
+            verification_link = f"{settings.FRONTEND_URL}/verify-email/{verification_token}"
+
+            try:
+                send_mail(
+                    subject='Verify your email - CRM Application',
+                    message=(
+                        "Welcome to our CRM!\n\n"
+                        "Please verify your email by clicking the link below:\n"
+                        f"{verification_link}\n\n"
+                        "This link will expire in 24 hours.\n\n"
+                        "If you didn't create this account, please ignore this email."
+                    ),
+                    from_email=settings.DEFAULT_FROM_EMAIL,
+                    recipient_list=[user.email],
+                    fail_silently=True,
+                )
+            except Exception as e:
+                print(f"Failed to send verification email: {e}")
+
+            # Log registration
+            log_action(user, 'CREATE', user, details="User registered", request=request)
+
+            return Response({
+                'message': 'Registration successful. Please check your email to verify your account.',
+                'user': {
+                    'id': user.id,
+                    'email': user.email,
+                    'username': user.username,
+                    'first_name': user.first_name,
+                    'last_name': user.last_name,
+                    'role': user.role,
+                }
+            }, status=status.HTTP_201_CREATED)
+
+        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+
+class VerifyEmailView(views.APIView):
+    """
+    Email verification endpoint
+    POST /api/v1/verify-email/
+    """
+    permission_classes = [permissions.AllowAny]
+
+    def post(self, request):
+        token = request.data.get('token')
+
+        if not token:
+            return Response({'error': 'Verification token is required'}, status=status.HTTP_400_BAD_REQUEST)
+
+        try:
+            user = User.objects.get(email_verification_token=token, email_verified=False)
+            user.email_verified = True
+            user.email_verification_token = None  # Clear token
+            user.save()
+
+            log_action(user, 'UPDATE', user, details="Email verified", request=request)
+
+            return Response({
+                'message': 'Email verified successfully. You can now log in.'
+            }, status=status.HTTP_200_OK)
+
+        except User.DoesNotExist:
+            return Response({
+                'error': 'Invalid or expired verification token'
+            }, status=status.HTTP_400_BAD_REQUEST)
+
+
+class ResendVerificationView(views.APIView):
+    """
+    Resend verification email
+    POST /api/v1/resend-verification/
+    """
+    permission_classes = [permissions.AllowAny]
+
+    def post(self, request):
+        email = request.data.get('email')
+
+        if not email:
+            return Response({'error': 'Email is required'}, status=status.HTTP_400_BAD_REQUEST)
+
+        try:
+            user = User.objects.get(email=email, email_verified=False)
+
+            verification_token = get_random_string(64)
+            user.email_verification_token = verification_token
+            user.save()
+
+            verification_link = f"{settings.FRONTEND_URL}/verify-email/{verification_token}"
+
+            send_mail(
+                subject='Verify your email - CRM Application',
+                message=(
+                    "Please verify your email by clicking the link below:\n"
+                    f"{verification_link}\n\n"
+                    "This link will expire in 24 hours."
+                ),
+                from_email=settings.DEFAULT_FROM_EMAIL,
+                recipient_list=[user.email],
+                fail_silently=True,
+            )
+
+            return Response({
+                'message': 'Verification email sent successfully'
+            }, status=status.HTTP_200_OK)
+
+        except User.DoesNotExist:
+            return Response({
+                'error': 'User not found or email already verified'
+            }, status=status.HTTP_404_NOT_FOUND)
+
+
+@api_view(['GET'])
+@permission_classes([permissions.IsAuthenticated])
+def get_audit_logs(request):
+    """
+    Get audit logs - Admin/Manager see all, others see only their own
+    GET /api/v1/audit-logs/
+    """
+    if request.user.role in ['ADMIN', 'MANAGER']:
+        logs = AuditLog.objects.all()[:200]
+    else:
+        logs = AuditLog.objects.filter(user=request.user)[:100]
+
+    serializer = AuditLogSerializer(logs, many=True)
+    return Response(serializer.data)
+
+
+class ProfileView(views.APIView):
+    """
+    Get and update the current user's profile (with audit logging)
+    GET/PATCH /api/v1/profile/
+    """
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get(self, request):
+        serializer = UserSerializer(request.user)
+        return Response(serializer.data)
+
+    def patch(self, request):
+        old_values = {
+            'first_name': request.user.first_name,
+            'last_name': request.user.last_name,
+            'email': request.user.email,
+            'phone_number': request.user.phone_number,
+        }
+
+        serializer = UserSerializer(request.user, data=request.data, partial=True)
+
+        if serializer.is_valid():
+            user = serializer.save()
+
+            changes = {}
+            for field, old_value in old_values.items():
+                new_value = getattr(user, field, None)
+                if old_value != new_value:
+                    changes[field] = {'old': str(old_value), 'new': str(new_value)}
+
+            if changes:
+                log_action(user, 'UPDATE', user, changes=changes, details="Profile updated", request=request)
+
+            return Response(serializer.data)
+
+        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+
+class ChangePasswordView(views.APIView):
+    """
+    Change the current user's password (with audit logging)
+    POST /api/v1/change-password/
+    """
+    permission_classes = [permissions.IsAuthenticated]
+
+    def post(self, request):
+        current_password = request.data.get('current_password')
+        new_password = request.data.get('new_password')
+
+        if not current_password or not new_password:
+            return Response({
+                'detail': 'Both current and new password are required'
+            }, status=status.HTTP_400_BAD_REQUEST)
+
+        user = request.user
+
+        if not user.check_password(current_password):
+            return Response({
+                'detail': 'Current password is incorrect'
+            }, status=status.HTTP_400_BAD_REQUEST)
+
+        if len(new_password) < 8:
+            return Response({
+                'detail': 'New password must be at least 8 characters long'
+            }, status=status.HTTP_400_BAD_REQUEST)
+
+        user.set_password(new_password)
+        user.save()
+
+        log_action(user, 'UPDATE', user, details="Password changed", request=request)
+
+        return Response({
+            'message': 'Password changed successfully'
+        }, status=status.HTTP_200_OK)
+

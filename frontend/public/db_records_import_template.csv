@@ -1,0 +1,3 @@
+company_name,website,industry,location,country,revenue,employee_count,erp_system,contact_name,designation,email,mobile_number,direct_number,linkedin
+Google,www.google.com,Technology,Bangalore,India,5000cr,1000,SAP,Raju,IT Head,raju@google.com,9876543210,7894561230,linkedin.com/in/raju
+Microsoft,www.microsoft.com,Technology,Hyderabad,India,8000cr,2000,Oracle,Suresh,CTO,suresh@microsoft.com,9876543211,7894561231,linkedin.com/in/suresh
