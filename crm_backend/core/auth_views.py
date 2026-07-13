@@ -10,6 +10,8 @@ from django.contrib.auth import get_user_model
 from django.core.mail import send_mail
 from django.conf import settings
 from django.utils.crypto import get_random_string
+from django.utils import timezone
+from datetime import timedelta
 from .serializers import UserRegistrationSerializer, AuditLogSerializer, UserSerializer
 from .models import AuditLog
 from .audit import log_action
@@ -31,9 +33,10 @@ class RegisterView(views.APIView):
             # Create user
             user = serializer.save()
 
-            # Generate email verification token
+            # Generate email verification token with 24-hour expiry
             verification_token = get_random_string(64)
             user.email_verification_token = verification_token
+            user.email_verification_token_expires = timezone.now() + timedelta(hours=24)
             user.email_verified = False
             user.save()
 
@@ -90,8 +93,16 @@ class VerifyEmailView(views.APIView):
 
         try:
             user = User.objects.get(email_verification_token=token, email_verified=False)
+            
+            # Check if token is still valid
+            if not user.is_verification_token_valid():
+                return Response({
+                    'error': 'Verification token has expired. Please request a new one.'
+                }, status=status.HTTP_400_BAD_REQUEST)
+            
             user.email_verified = True
-            user.email_verification_token = None  # Clear token
+            user.email_verification_token = None
+            user.email_verification_token_expires = None
             user.save()
 
             log_action(user, 'UPDATE', user, details="Email verified", request=request)
@@ -124,6 +135,7 @@ class ResendVerificationView(views.APIView):
 
             verification_token = get_random_string(64)
             user.email_verification_token = verification_token
+            user.email_verification_token_expires = timezone.now() + timedelta(hours=24)
             user.save()
 
             verification_link = f"{settings.FRONTEND_URL}/verify-email/{verification_token}"
@@ -241,3 +253,100 @@ class ChangePasswordView(views.APIView):
             'message': 'Password changed successfully'
         }, status=status.HTTP_200_OK)
 
+
+
+class PasswordResetRequestView(views.APIView):
+    """
+    Request password reset email
+    POST /api/v1/password-reset-request/
+    """
+    permission_classes = [permissions.AllowAny]
+
+    def post(self, request):
+        email = request.data.get('email')
+
+        if not email:
+            return Response({'error': 'Email is required'}, status=status.HTTP_400_BAD_REQUEST)
+
+        user = User.objects.filter(email=email).first()
+
+        if user:
+            # Generate password reset token with 1-hour expiry
+            reset_token = get_random_string(64)
+            user.password_reset_token = reset_token
+            user.password_reset_token_expires = timezone.now() + timedelta(hours=1)
+            user.save()
+
+            reset_link = f"{settings.FRONTEND_URL}/reset-password/{user.id}/{reset_token}"
+
+            try:
+                send_mail(
+                    subject='Password Reset Request - CRM Application',
+                    message=(
+                        "You requested a password reset.\n\n"
+                        "Click the link below to reset your password:\n"
+                        f"{reset_link}\n\n"
+                        "This link will expire in 1 hour.\n\n"
+                        "If you didn't request this, please ignore this email."
+                    ),
+                    from_email=settings.DEFAULT_FROM_EMAIL,
+                    recipient_list=[user.email],
+                    fail_silently=True,
+                )
+            except Exception as e:
+                print(f"Failed to send password reset email: {e}")
+
+        # Always return success (don't reveal if email exists - security best practice)
+        return Response({
+            'message': 'If an account exists with this email, a password reset link has been sent.'
+        }, status=status.HTTP_200_OK)
+
+
+class PasswordResetView(views.APIView):
+    """
+    Reset password using token
+    POST /api/v1/password-reset/
+    """
+    permission_classes = [permissions.AllowAny]
+
+    def post(self, request):
+        user_id = request.data.get('user_id')
+        token = request.data.get('token')
+        new_password = request.data.get('new_password')
+
+        if not all([user_id, token, new_password]):
+            return Response({
+                'error': 'user_id, token, and new_password are required'
+            }, status=status.HTTP_400_BAD_REQUEST)
+
+        try:
+            user = User.objects.get(id=user_id, password_reset_token=token)
+
+            # Check if token is still valid
+            if not user.is_password_reset_token_valid():
+                return Response({
+                    'error': 'Password reset token has expired. Please request a new one.'
+                }, status=status.HTTP_400_BAD_REQUEST)
+
+            # Validate password strength
+            if len(new_password) < 8:
+                return Response({
+                    'error': 'Password must be at least 8 characters long'
+                }, status=status.HTTP_400_BAD_REQUEST)
+
+            # Set new password
+            user.set_password(new_password)
+            user.password_reset_token = None
+            user.password_reset_token_expires = None
+            user.save()
+
+            log_action(user, 'UPDATE', user, details="Password reset via email link", request=request)
+
+            return Response({
+                'message': 'Password reset successfully. You can now log in with your new password.'
+            }, status=status.HTTP_200_OK)
+
+        except User.DoesNotExist:
+            return Response({
+                'error': 'Invalid password reset token'
+            }, status=status.HTTP_400_BAD_REQUEST)
