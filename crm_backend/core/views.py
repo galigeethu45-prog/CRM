@@ -780,23 +780,48 @@ class DashboardAnalyticsView(views.APIView):
             revenue_by_month.append({'month': month_str, 'revenue': val})
 
         bde_chart = []
-        bdes = User.objects.all()
-        for bde in bdes:
-            bde_dbs = DBRecord.objects.filter(bde=bde)
-            if start_date and end_date:
-                bde_dbs = bde_dbs.filter(db_date__range=(start_date, end_date))
-            
-            bde_sales = FinalOutcome.objects.filter(db_record__bde=bde, final_status='CLOSED_WON')
-            if start_date and end_date:
-                bde_sales = bde_sales.filter(closing_date__range=(start_date, end_date))
-            sales_sum = bde_sales.aggregate(total=Sum('closed_value'))['total'] or 0
-            
-            if bde_dbs.count() > 0 or sales_sum > 0:
-                bde_chart.append({
-                    'name': f"{bde.first_name} {bde.last_name}".strip() or bde.username,
-                    'sales': float(sales_sum),
-                    'dbs_created': bde_dbs.count()
-                })
+        
+        # If specific BDE is selected, only show their chart; otherwise show all BDEs
+        if bde_id:
+            # Single BDE selected - show detailed breakdown
+            try:
+                bde = User.objects.get(id=bde_id)
+                bde_dbs = DBRecord.objects.filter(bde=bde)
+                if start_date and end_date:
+                    bde_dbs = bde_dbs.filter(db_date__range=(start_date, end_date))
+                
+                bde_sales = FinalOutcome.objects.filter(db_record__bde=bde, final_status='CLOSED_WON')
+                if start_date and end_date:
+                    bde_sales = bde_sales.filter(closing_date__range=(start_date, end_date))
+                sales_sum = bde_sales.aggregate(total=Sum('closed_value'))['total'] or 0
+                
+                if bde_dbs.count() > 0 or sales_sum > 0:
+                    bde_chart.append({
+                        'name': f"{bde.first_name} {bde.last_name}".strip() or bde.username,
+                        'sales': float(sales_sum),
+                        'dbs_created': bde_dbs.count()
+                    })
+            except User.DoesNotExist:
+                pass
+        else:
+            # All BDEs - show top performers
+            bdes = User.objects.all()
+            for bde in bdes:
+                bde_dbs = DBRecord.objects.filter(bde=bde)
+                if start_date and end_date:
+                    bde_dbs = bde_dbs.filter(db_date__range=(start_date, end_date))
+                
+                bde_sales = FinalOutcome.objects.filter(db_record__bde=bde, final_status='CLOSED_WON')
+                if start_date and end_date:
+                    bde_sales = bde_sales.filter(closing_date__range=(start_date, end_date))
+                sales_sum = bde_sales.aggregate(total=Sum('closed_value'))['total'] or 0
+                
+                if bde_dbs.count() > 0 or sales_sum > 0:
+                    bde_chart.append({
+                        'name': f"{bde.first_name} {bde.last_name}".strip() or bde.username,
+                        'sales': float(sales_sum),
+                        'dbs_created': bde_dbs.count()
+                    })
         
         if not bde_chart:
             bde_chart = [
