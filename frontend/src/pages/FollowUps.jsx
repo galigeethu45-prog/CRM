@@ -1,10 +1,11 @@
 import { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
-import { RefreshCw, Search, Plus, Loader2, Clock, AlertCircle, Edit, Trash2 } from 'lucide-react';
+import { RefreshCw, Search, Plus, Loader2, Clock, AlertCircle, Edit, Trash2, Lock } from 'lucide-react';
 import axiosInstance from '../api/axios';
 import FollowUpModal from '../components/modals/FollowUpModal';
 import { useConfirm } from '../components/ConfirmProvider';
 import { useToast } from '../components/Toast';
+import { usePermissions } from '../hooks/usePermissions';
 
 const PRIORITY_COLORS = {
   'HIGH': 'bg-red-100 text-red-700 border-red-200',
@@ -22,6 +23,7 @@ const STATUS_COLORS = {
 export default function FollowUps() {
   const { confirm } = useConfirm();
   const { addToast } = useToast();
+  const { canEditRecord, canDeleteRecord, isAdminOrManager } = usePermissions();
   const [followups, setFollowups] = useState([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
@@ -47,11 +49,15 @@ export default function FollowUps() {
     }
   };
 
-  const handleDelete = async (id) => {
+  const handleDelete = async (followup) => {
+    if (!canDeleteRecord(followup)) {
+      addToast('You can only delete follow-ups you created.', 'error');
+      return;
+    }
     const ok = await confirm({ title: 'Delete Follow-up', message: 'Are you sure you want to delete this follow-up?', variant: 'danger', confirmText: 'Yes, Delete' });
     if (ok) {
       try {
-        await axiosInstance.delete(`followups/${id}/`);
+        await axiosInstance.delete(`followups/${followup.id}/`);
         fetchFollowups();
       } catch (error) {
         addToast('Error deleting: ' + (error.response?.data?.detail || error.message), 'error');
@@ -123,6 +129,17 @@ export default function FollowUps() {
         </div>
       </div>
 
+      {/* RBAC Legend for Sales Reps */}
+      {!isAdminOrManager && (
+        <div className="flex items-center gap-2 px-3 py-2 bg-blue-50 border border-blue-200 rounded-lg text-xs text-blue-700">
+          <Lock size={12} className="shrink-0" />
+          <span>
+            <strong>Sales Rep view:</strong> You can edit and delete only the follow-ups you created.
+            Follow-ups created by others are read-only.
+          </span>
+        </div>
+      )}
+
       {/* Filters */}
       <div className="glass-panel p-4 space-y-3">
         <div className="flex flex-col md:flex-row gap-4">
@@ -176,56 +193,91 @@ export default function FollowUps() {
           </div>
         ) : (
           <div className="space-y-4">
-            {filteredFollowups.map((followup) => (
-              <div key={followup.id} className="p-4 bg-white rounded-lg border border-slate-200 list-item-hover">
-                <div className="flex items-start justify-between">
-                  <div className="flex-1">
-                    <div className="flex items-center gap-3 mb-2">
-                      <h3 className="font-bold text-slate-800">{followup.company_name}</h3>
-                      <span className="text-xs text-slate-500">Follow-up #{followup.followup_number}</span>
-                      <span className={`px-2 py-1 text-xs font-semibold rounded-full border ${PRIORITY_COLORS[followup.followup_priority]}`}>
-                        {followup.priority_display}
+            {filteredFollowups.map((followup) => {
+              const editable = canEditRecord(followup);
+              const deletable = canDeleteRecord(followup);
+              return (
+                <div key={followup.id} className={`p-4 bg-white rounded-lg border border-slate-200 list-item-hover transition-opacity ${!editable ? 'opacity-80' : ''}`}>
+                  <div className="flex items-start justify-between">
+                    <div className="flex-1">
+                      <div className="flex items-center gap-3 mb-2">
+                        <div className="flex items-center gap-2">
+                          <h3 className="font-bold text-slate-800">{followup.company_name}</h3>
+                          {!editable && (
+                            <span className="inline-flex items-center gap-0.5 text-[9px] font-semibold text-slate-400 bg-slate-100 border border-slate-200 px-1.5 py-0.5 rounded">
+                              <Lock size={9} /> Read-only
+                            </span>
+                          )}
+                        </div>
+                        <span className="text-xs text-slate-500">Follow-up #{followup.followup_number}</span>
+                        <span className={`px-2 py-1 text-xs font-semibold rounded-full border ${PRIORITY_COLORS[followup.followup_priority]}`}>
+                          {followup.priority_display}
+                        </span>
+                      </div>
+                      <p className="text-sm text-slate-600 mb-2">{followup.subject}</p>
+                      
+                      {/* Created by */}
+                      {followup.created_by_name && (
+                        <p className="text-[10px] text-slate-400 italic mb-2">
+                          by {followup.created_by_name}
+                        </p>
+                      )}
+
+                      <div className="flex items-center gap-4 text-xs text-slate-500 mb-2">
+                        <span>Date: {followup.date}</span>
+                        <span>Mode: {followup.mode_display}</span>
+                        <span>Response: {followup.response_display}</span>
+                        <span>Aging: {followup.aging_display}</span>
+                      </div>
+                      {followup.next_due_date && (
+                        <p className="text-xs text-slate-600 mt-2">
+                          Next Due: {followup.next_due_date} 
+                          {followup.overdue_days > 0 && <span className="text-red-600 font-bold ml-2">({followup.overdue_days} days overdue)</span>}
+                        </p>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-3">
+                      <span className={`px-3 py-1 text-xs font-semibold rounded-full ${STATUS_COLORS[followup.followup_status]}`}>
+                        {followup.status_display}
                       </span>
+                      {/* Edit Button */}
+                      <button 
+                        onClick={() => {
+                          if (!editable) {
+                            addToast('You can only edit follow-ups you created.', 'error');
+                            return;
+                          }
+                          setEditingFollowup(followup);
+                          setIsModalOpen(true);
+                        }}
+                        disabled={!editable}
+                        className={`p-2 rounded-lg transition-colors ${
+                          editable
+                            ? 'text-blue-500 hover:text-blue-700 hover:bg-blue-50 cursor-pointer'
+                            : 'text-slate-300 cursor-not-allowed'
+                        }`}
+                        title={editable ? 'Edit Follow-up' : 'Read-only — not your record'}
+                      >
+                        <Edit size={18} />
+                      </button>
+                      {/* Delete Button */}
+                      <button 
+                        onClick={() => handleDelete(followup)}
+                        disabled={!deletable}
+                        className={`p-2 rounded-lg transition-colors ${
+                          deletable
+                            ? 'text-red-500 hover:text-red-700 hover:bg-red-50 cursor-pointer'
+                            : 'text-slate-300 cursor-not-allowed'
+                        }`}
+                        title={deletable ? 'Delete Follow-up' : 'Read-only — not your record'}
+                      >
+                        <Trash2 size={18} />
+                      </button>
                     </div>
-                    <p className="text-sm text-slate-600 mb-2">{followup.subject}</p>
-                    <div className="flex items-center gap-4 text-xs text-slate-500">
-                      <span>Date: {followup.date}</span>
-                      <span>Mode: {followup.mode_display}</span>
-                      <span>Response: {followup.response_display}</span>
-                      <span>Aging: {followup.aging_display}</span>
-                    </div>
-                    {followup.next_due_date && (
-                      <p className="text-xs text-slate-600 mt-2">
-                        Next Due: {followup.next_due_date} 
-                        {followup.overdue_days > 0 && <span className="text-red-600 font-bold ml-2">({followup.overdue_days} days overdue)</span>}
-                      </p>
-                    )}
-                  </div>
-                  <div className="flex items-center gap-3">
-                    <span className={`px-3 py-1 text-xs font-semibold rounded-full ${STATUS_COLORS[followup.followup_status]}`}>
-                      {followup.status_display}
-                    </span>
-                    <button 
-                      onClick={() => {
-                        setEditingFollowup(followup);
-                        setIsModalOpen(true);
-                      }}
-                      className="p-2 text-blue-500 hover:text-blue-700 transition-colors rounded-lg hover:bg-blue-50"
-                      title="Edit Follow-up"
-                    >
-                      <Edit size={18} />
-                    </button>
-                    <button 
-                      onClick={() => handleDelete(followup.id)}
-                      className="p-2 text-red-500 hover:text-red-700 transition-colors rounded-lg hover:bg-red-50"
-                      title="Delete Follow-up"
-                    >
-                      <Trash2 size={18} />
-                    </button>
                   </div>
                 </div>
-              </div>
-            ))}
+              );
+            })}
             {filteredFollowups.length === 0 && (
               <div className="text-center py-12 text-slate-500">
                 <RefreshCw size={48} className="mx-auto mb-4 text-slate-300" />

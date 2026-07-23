@@ -858,6 +858,7 @@ class Solution(models.Model):
     name = models.CharField(max_length=255, unique=True)
     description = models.TextField(blank=True, null=True)
     is_active = models.BooleanField(default=True)
+    created_by = models.ForeignKey(User, related_name='solutions', on_delete=models.SET_NULL, null=True, blank=True, help_text="User who created this solution")
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
     

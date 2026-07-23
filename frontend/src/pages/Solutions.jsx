@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
-import { Wrench, Search, Plus, Loader2, CheckCircle, XCircle, Edit, Trash2, Filter, Calendar, Clock } from 'lucide-react';
+import { Wrench, Search, Plus, Loader2, CheckCircle, XCircle, Edit, Trash2, Filter, Calendar, Clock, Lock } from 'lucide-react';
 import axiosInstance from '../api/axios';
 import SolutionModal from '../components/modals/SolutionModal';
 import { useConfirm } from '../components/ConfirmProvider';
@@ -12,7 +12,7 @@ export default function Solutions() {
   const { confirm } = useConfirm();
   const { addToast } = useToast();
   const { formatDate, formatDateTime } = usePreferences();
-  const { canManageSolutions } = usePermissions();
+  const { canManageSolutions, canEditRecord, canDeleteRecord, isAdminOrManager } = usePermissions();
   const [solutions, setSolutions] = useState([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
@@ -35,11 +35,15 @@ export default function Solutions() {
     }
   };
 
-  const handleDelete = async (id) => {
+  const handleDelete = async (solution) => {
+    if (!canDeleteRecord(solution)) {
+      addToast('You can only delete solutions you created.', 'error');
+      return;
+    }
     const ok = await confirm({ title: 'Delete Solution', message: 'Are you sure you want to delete this solution?', variant: 'danger', confirmText: 'Yes, Delete' });
     if (ok) {
       try {
-        await axiosInstance.delete(`solutions/${id}/`);
+        await axiosInstance.delete(`solutions/${solution.id}/`);
         fetchSolutions();
       } catch (error) {
         addToast('Error deleting: ' + (error.response?.data?.detail || error.message), 'error');
@@ -84,7 +88,7 @@ export default function Solutions() {
             setEditingSolution(null);
             setIsModalOpen(true);
           }}
-          className={`glass-button-primary flex items-center gap-2 ${!canManageSolutions ? 'hidden' : ''}`}
+          className={`glass-button-primary flex items-center gap-2 ${!isAdminOrManager ? 'hidden' : ''}`}
         >
           <Plus size={18} />
           <span>Add Solution</span>
@@ -92,6 +96,18 @@ export default function Solutions() {
       </div>
 
       {/* Stats Cards */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        {/* RBAC Legend for Sales Reps */}
+        {!isAdminOrManager && (
+          <div className="col-span-full flex items-center gap-2 px-3 py-2 bg-blue-50 border border-blue-200 rounded-lg text-xs text-blue-700 mb-2">
+            <Lock size={12} className="shrink-0" />
+            <span>
+              <strong>Sales Rep view:</strong> You can edit and delete only the solutions you created.
+              Solutions created by others are read-only.
+            </span>
+          </div>
+        )}
+      
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <div className="glass-card p-4 bg-gradient-to-br from-blue-50 to-indigo-50 border-blue-200">
           <div className="flex items-center justify-between">
@@ -213,7 +229,7 @@ export default function Solutions() {
                 ? 'Try adjusting your search or filters' 
                 : 'Get started by creating your first solution'}
             </p>
-            {!searchTerm && statusFilter === 'all' && canManageSolutions && (
+            {!searchTerm && statusFilter === 'all' && isAdminOrManager && (
               <button 
                 onClick={() => {
                   setEditingSolution(null);
@@ -256,12 +272,26 @@ export default function Solutions() {
               </div>
 
               {/* Content */}
-              <h3 className="text-lg font-bold text-slate-800 mb-2 pr-20 line-clamp-2">
-                {solution.name}
-              </h3>
+              <div className="flex items-center gap-2 mb-2 pr-20">
+                <h3 className="text-lg font-bold text-slate-800 line-clamp-2">
+                  {solution.name}
+                </h3>
+                {canEditRecord && !canEditRecord(solution) && (
+                  <span className="inline-flex items-center gap-0.5 text-[9px] font-semibold text-slate-400 bg-slate-100 border border-slate-200 px-1.5 py-0.5 rounded shrink-0">
+                    <Lock size={9} /> Read-only
+                  </span>
+                )}
+              </div>
               <p className="text-sm text-slate-600 mb-4 line-clamp-3 min-h-[3.75rem]">
                 {solution.description || 'No description provided'}
               </p>
+
+              {/* Created by */}
+              {solution.created_by_name && (
+                <p className="text-[10px] text-slate-400 italic mb-2">
+                  by {solution.created_by_name}
+                </p>
+              )}
 
               {/* Timestamps */}
               <div className="space-y-1 mb-4 text-xs text-slate-400">
@@ -278,27 +308,42 @@ export default function Solutions() {
               </div>
 
               {/* Actions */}
-              {canManageSolutions && (
-                <div className="flex items-center gap-2 pt-4 border-t border-slate-100">
-                  <button 
-                    onClick={() => {
-                      setEditingSolution(solution);
-                      setIsModalOpen(true);
-                    }}
-                    className="flex-1 glass-button text-sm flex items-center justify-center gap-2 group-hover:border-primary-300 group-hover:text-primary-600 transition-all"
-                  >
-                    <Edit size={14} />
-                    Edit
-                  </button>
-                  <button 
-                    onClick={() => handleDelete(solution.id)}
-                    className="flex-1 glass-button text-sm flex items-center justify-center gap-2 text-rose-600 hover:bg-rose-50 hover:border-rose-300 transition-all"
-                  >
-                    <Trash2 size={14} />
-                    Delete
-                  </button>
-                </div>
-              )}
+              <div className="flex items-center gap-2 pt-4 border-t border-slate-100">
+                <button 
+                  onClick={() => {
+                    const editable = canEditRecord(solution);
+                    if (!editable) {
+                      addToast('You can only edit solutions you created.', 'error');
+                      return;
+                    }
+                    setEditingSolution(solution);
+                    setIsModalOpen(true);
+                  }}
+                  disabled={!canEditRecord(solution)}
+                  className={`flex-1 text-sm flex items-center justify-center gap-2 py-1.5 rounded-lg transition-all font-medium ${
+                    canEditRecord(solution) 
+                      ? 'glass-button group-hover:border-primary-300 group-hover:text-primary-600 text-primary-600 hover:bg-primary-50'
+                      : 'glass-button text-slate-300 cursor-not-allowed'
+                  }`}
+                  title={canEditRecord(solution) ? 'Edit Solution' : 'Read-only — not your record'}
+                >
+                  <Edit size={14} />
+                  Edit
+                </button>
+                <button 
+                  onClick={() => handleDelete(solution)}
+                  disabled={!canDeleteRecord(solution)}
+                  className={`flex-1 text-sm flex items-center justify-center gap-2 py-1.5 rounded-lg transition-all font-medium ${
+                    canDeleteRecord(solution)
+                      ? 'glass-button text-rose-600 hover:bg-rose-50 hover:border-rose-300'
+                      : 'glass-button text-slate-300 cursor-not-allowed'
+                  }`}
+                  title={canDeleteRecord(solution) ? 'Delete Solution' : 'Read-only — not your record'}
+                >
+                  <Trash2 size={14} />
+                  Delete
+                </button>
+              </div>
             </motion.div>
           ))
         )}

@@ -93,7 +93,13 @@ class ContactViewSet(AuditLogMixin, viewsets.ModelViewSet):
 class LeadViewSet(AuditLogMixin, viewsets.ModelViewSet):
     queryset = Lead.objects.all()
     serializer_class = LeadSerializer
-    permission_classes = [permissions.IsAuthenticated, CanEditOnlyAssigned]
+    permission_classes = [permissions.IsAuthenticated, CanEditOnlyIfCreator]
+
+    def perform_create(self, serializer):
+        serializer.save(
+            created_by=self.request.user,
+            assigned_to=self.request.user if not serializer.validated_data.get('assigned_to') else serializer.validated_data['assigned_to']
+        )
 
     @action(detail=True, methods=['post'])
     def convert(self, request, pk=None):
@@ -104,11 +110,10 @@ class LeadViewSet(AuditLogMixin, viewsets.ModelViewSet):
         # Create Company
         company = Company.objects.create(
             name=lead.company_name,
-            industry='Unknown', # Placeholder
+            industry='Unknown',
         )
 
         # Create Contact
-        # Splitting name into first/last (rough)
         name_parts = lead.contact_name.split(' ', 1)
         first_name = name_parts[0]
         last_name = name_parts[1] if len(name_parts) > 1 else ''
@@ -126,7 +131,8 @@ class LeadViewSet(AuditLogMixin, viewsets.ModelViewSet):
             name=f"New Opp: {company.name}",
             company=company,
             lead=lead,
-            assigned_to=lead.assigned_to
+            assigned_to=lead.assigned_to,
+            created_by=request.user
         )
 
         # Update Lead
@@ -134,7 +140,6 @@ class LeadViewSet(AuditLogMixin, viewsets.ModelViewSet):
         lead.contact = contact
         lead.save()
 
-        # Audit log the conversion
         log_action(
             user=request.user,
             action='CONVERT',
@@ -1318,31 +1323,24 @@ class DBRecordViewSet(viewsets.ModelViewSet):
 
 class OutreachPipelineViewSet(viewsets.ModelViewSet):
     """
-    ViewSet for Outreach Pipeline records.
+    ViewSet for Outreach Pipeline records with RBAC.
     """
     queryset = OutreachPipeline.objects.all()
     serializer_class = OutreachPipelineSerializer
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [permissions.IsAuthenticated, CanEditOnlyIfCreator]
     
     def get_queryset(self):
         queryset = OutreachPipeline.objects.all()
-        
-        # Filter by status
         status_filter = self.request.query_params.get('status', None)
         if status_filter:
             queryset = queryset.filter(status=status_filter)
-        
-        # Filter by DB Record BDE
         bde_id = self.request.query_params.get('bde', None)
         if bde_id:
             queryset = queryset.filter(db_record__bde_id=bde_id)
-        
         return queryset
     
     def perform_create(self, serializer):
-        """Auto-create task when outreach is created"""
-        instance = serializer.save()
-        # Create a task for this outreach
+        instance = serializer.save(created_by=self.request.user)
         from datetime import datetime, timedelta
         due = datetime.now() + timedelta(days=1)
         Task.objects.create(
@@ -1357,51 +1355,39 @@ class OutreachPipelineViewSet(viewsets.ModelViewSet):
 
 class FollowUpViewSet(viewsets.ModelViewSet):
     """
-    ViewSet for Follow-up records with filtering and analytics.
+    ViewSet for Follow-up records with RBAC.
     """
     queryset = FollowUp.objects.all()
     serializer_class = FollowUpSerializer
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [permissions.IsAuthenticated, CanEditOnlyIfCreator]
     
     def get_queryset(self):
         queryset = FollowUp.objects.all()
-        
-        # Filter by DB Record
         db_record_id = self.request.query_params.get('db_record', None)
         if db_record_id:
             queryset = queryset.filter(db_record_id=db_record_id)
-        
-        # Filter by BDE
         bde_id = self.request.query_params.get('bde', None)
         if bde_id:
             queryset = queryset.filter(bde_id=bde_id)
-        
-        # Filter by status
         status_filter = self.request.query_params.get('status', None)
         if status_filter:
             queryset = queryset.filter(followup_status=status_filter)
-        
-        # Filter by priority
         priority = self.request.query_params.get('priority', None)
         if priority:
             queryset = queryset.filter(followup_priority=priority)
-        
-        # Filter overdue only
         overdue = self.request.query_params.get('overdue', None)
         if overdue == 'true':
             queryset = queryset.filter(followup_status='OVERDUE')
-        
-        # Filter due today
         due_today = self.request.query_params.get('due_today', None)
         if due_today == 'true':
             queryset = queryset.filter(followup_status='DUE_TODAY')
-        
         return queryset
     
     def perform_create(self, serializer):
-        """Auto-assign BDE and create task when follow-up has next_due_date"""
-        instance = serializer.save(bde=self.request.user)
-        # Auto-create task if next_due_date is set
+        instance = serializer.save(
+            bde=self.request.user,
+            created_by=self.request.user
+        )
         if instance.next_due_date:
             from datetime import datetime
             Task.objects.create(
@@ -1415,21 +1401,13 @@ class FollowUpViewSet(viewsets.ModelViewSet):
     
     @action(detail=False, methods=['get'])
     def due_today(self, request):
-        """Get all follow-ups due today for the logged-in user"""
-        today_followups = FollowUp.objects.filter(
-            bde=request.user,
-            followup_status='DUE_TODAY'
-        )
+        today_followups = FollowUp.objects.filter(bde=request.user, followup_status='DUE_TODAY')
         serializer = self.get_serializer(today_followups, many=True)
         return response.Response(serializer.data)
     
     @action(detail=False, methods=['get'])
     def overdue(self, request):
-        """Get all overdue follow-ups for the logged-in user"""
-        overdue_followups = FollowUp.objects.filter(
-            bde=request.user,
-            followup_status='OVERDUE'
-        )
+        overdue_followups = FollowUp.objects.filter(bde=request.user, followup_status='OVERDUE')
         serializer = self.get_serializer(overdue_followups, many=True)
         return response.Response(serializer.data)
 
@@ -1461,16 +1439,23 @@ class FinalOutcomeViewSet(viewsets.ModelViewSet):
 class SolutionViewSet(AuditLogMixin, viewsets.ModelViewSet):
     """
     ViewSet for Solutions (Company's service offerings).
-    All users can view; only Admin/Manager can create, edit, or delete.
+    All users can view; Admin/Manager can create. 
+    Users can edit/delete only their own solutions (via CanEditOnlyIfCreator).
     """
     queryset = Solution.objects.all()
     serializer_class = SolutionSerializer
     permission_classes = [permissions.IsAuthenticated]
 
     def get_permissions(self):
-        if self.action in ['create', 'update', 'partial_update', 'destroy']:
+        if self.action in ['update', 'partial_update', 'destroy']:
+            return [permissions.IsAuthenticated(), CanEditOnlyIfCreator()]
+        elif self.action == 'create':
             return [permissions.IsAuthenticated(), IsAdminOrManager()]
         return [permissions.IsAuthenticated()]
+    
+    def perform_create(self, serializer):
+        """Set created_by to the current user"""
+        serializer.save(created_by=self.request.user)
     
     def get_queryset(self):
         queryset = Solution.objects.all()

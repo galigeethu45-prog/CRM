@@ -168,6 +168,9 @@ class ContactSerializer(serializers.ModelSerializer):
 
 class LeadSerializer(serializers.ModelSerializer):
     assigned_to_name = serializers.SerializerMethodField()
+    created_by_name = serializers.SerializerMethodField()
+    can_edit = serializers.SerializerMethodField()
+    can_delete = serializers.SerializerMethodField()
     
     class Meta:
         model = Lead
@@ -178,14 +181,39 @@ class LeadSerializer(serializers.ModelSerializer):
             full_name = obj.assigned_to.get_full_name().strip()
             return full_name if full_name else obj.assigned_to.username
         return None
+    
+    def get_created_by_name(self, obj):
+        if obj.created_by:
+            full_name = obj.created_by.get_full_name().strip()
+            return full_name if full_name else obj.created_by.username
+        return None
+    
+    def get_can_edit(self, obj):
+        request = self.context.get('request')
+        if not request or not request.user:
+            return False
+        if request.user.role in ['ADMIN', 'MANAGER']:
+            return True
+        return obj.created_by == request.user
+    
+    def get_can_delete(self, obj):
+        request = self.context.get('request')
+        if not request or not request.user:
+            return False
+        if request.user.role in ['ADMIN', 'MANAGER']:
+            return True
+        return obj.created_by == request.user
 
 class OpportunitySerializer(serializers.ModelSerializer):
     company_name = serializers.CharField(source='company.name', read_only=True)
     contact_name = serializers.CharField(source='contact.get_full_name', read_only=True)
     assigned_to_name = serializers.CharField(source='assigned_to.get_full_name', read_only=True)
+    created_by_name = serializers.SerializerMethodField()
     lead_status = serializers.CharField(source='lead.status', read_only=True)
     lead_source_from_lead = serializers.CharField(source='lead.source', read_only=True)
     expected_revenue = serializers.SerializerMethodField()
+    can_edit = serializers.SerializerMethodField()
+    can_delete = serializers.SerializerMethodField()
     
     class Meta:
         model = Opportunity
@@ -196,6 +224,28 @@ class OpportunitySerializer(serializers.ModelSerializer):
             return float(obj.value) * (obj.probability / 100.0)
         except (TypeError, ValueError):
             return 0.0
+    
+    def get_created_by_name(self, obj):
+        if obj.created_by:
+            full_name = obj.created_by.get_full_name().strip()
+            return full_name if full_name else obj.created_by.username
+        return None
+    
+    def get_can_edit(self, obj):
+        request = self.context.get('request')
+        if not request or not request.user:
+            return False
+        if request.user.role in ['ADMIN', 'MANAGER']:
+            return True
+        return obj.created_by == request.user
+    
+    def get_can_delete(self, obj):
+        request = self.context.get('request')
+        if not request or not request.user:
+            return False
+        if request.user.role in ['ADMIN', 'MANAGER']:
+            return True
+        return obj.created_by == request.user
 
 class ProductSerializer(serializers.ModelSerializer):
     class Meta:
@@ -309,10 +359,13 @@ class CompanySerializer(serializers.ModelSerializer):
 
 class DBRecordSerializer(serializers.ModelSerializer):
     bde_name = serializers.SerializerMethodField()
+    created_by_name = serializers.SerializerMethodField()
     email_validation_display = serializers.CharField(source='get_email_validation_display', read_only=True)
     data_status_display = serializers.CharField(source='get_data_status_display', read_only=True)
     has_outreach = serializers.SerializerMethodField()
     followups_count = serializers.SerializerMethodField()
+    can_edit = serializers.SerializerMethodField()
+    can_delete = serializers.SerializerMethodField()
     
     class Meta:
         model = DBRecord
@@ -326,20 +379,49 @@ class DBRecordSerializer(serializers.ModelSerializer):
             return full_name if full_name else obj.bde.username
         return None
     
+    def get_created_by_name(self, obj):
+        if obj.created_by:
+            full_name = obj.created_by.get_full_name().strip()
+            return full_name if full_name else obj.created_by.username
+        return None
+    
     def get_has_outreach(self, obj):
         return hasattr(obj, 'outreach')
     
     def get_followups_count(self, obj):
         return obj.followups.count()
+    
+    def get_can_edit(self, obj):
+        request = self.context.get('request')
+        if not request or not request.user:
+            return False
+        # Admin and Manager can edit all
+        if request.user.role in ['ADMIN', 'MANAGER']:
+            return True
+        # Sales Rep can only edit own records
+        return obj.created_by == request.user
+    
+    def get_can_delete(self, obj):
+        request = self.context.get('request')
+        if not request or not request.user:
+            return False
+        # Admin and Manager can delete all
+        if request.user.role in ['ADMIN', 'MANAGER']:
+            return True
+        # Sales Rep can only delete own records
+        return obj.created_by == request.user
 
 
 class OutreachPipelineSerializer(serializers.ModelSerializer):
     db_record_company = serializers.CharField(source='db_record.company_name', read_only=True)
     db_record_lead_number = serializers.CharField(source='db_record.lead_number', read_only=True)
+    created_by_name = serializers.SerializerMethodField()
     status_display = serializers.CharField(source='get_status_display', read_only=True)
     method_display = serializers.CharField(source='get_first_outreach_method_display', read_only=True)
     followups_count = serializers.SerializerMethodField()
     days_since_first_outreach = serializers.SerializerMethodField()
+    can_edit = serializers.SerializerMethodField()
+    can_delete = serializers.SerializerMethodField()
     
     class Meta:
         model = OutreachPipeline
@@ -353,10 +435,33 @@ class OutreachPipelineSerializer(serializers.ModelSerializer):
             from django.utils import timezone
             return (timezone.now().date() - obj.first_outreach_date).days
         return None
+    
+    def get_created_by_name(self, obj):
+        if obj.created_by:
+            full_name = obj.created_by.get_full_name().strip()
+            return full_name if full_name else obj.created_by.username
+        return None
+    
+    def get_can_edit(self, obj):
+        request = self.context.get('request')
+        if not request or not request.user:
+            return False
+        if request.user.role in ['ADMIN', 'MANAGER']:
+            return True
+        return obj.created_by == request.user
+    
+    def get_can_delete(self, obj):
+        request = self.context.get('request')
+        if not request or not request.user:
+            return False
+        if request.user.role in ['ADMIN', 'MANAGER']:
+            return True
+        return obj.created_by == request.user
 
 
 class FollowUpSerializer(serializers.ModelSerializer):
     bde_name = serializers.SerializerMethodField()
+    created_by_name = serializers.SerializerMethodField()
     mode_display = serializers.CharField(source='get_mode_display', read_only=True)
     response_display = serializers.CharField(source='get_response_display', read_only=True)
     status_display = serializers.SerializerMethodField()
@@ -367,6 +472,8 @@ class FollowUpSerializer(serializers.ModelSerializer):
     aging_bucket = serializers.SerializerMethodField()
     followup_priority = serializers.SerializerMethodField()
     days_since_last_action = serializers.SerializerMethodField()
+    can_edit = serializers.SerializerMethodField()
+    can_delete = serializers.SerializerMethodField()
     
     class Meta:
         model = FollowUp
@@ -378,6 +485,12 @@ class FollowUpSerializer(serializers.ModelSerializer):
         if obj.bde:
             full_name = obj.bde.get_full_name().strip()
             return full_name if full_name else obj.bde.username
+        return None
+    
+    def get_created_by_name(self, obj):
+        if obj.created_by:
+            full_name = obj.created_by.get_full_name().strip()
+            return full_name if full_name else obj.created_by.username
         return None
     
     def _get_today(self):
@@ -433,6 +546,22 @@ class FollowUpSerializer(serializers.ModelSerializer):
         priority = self.get_followup_priority(obj)
         displays = {'HIGH': 'High', 'MEDIUM': 'Medium', 'LOW': 'Low'}
         return displays.get(priority, priority)
+    
+    def get_can_edit(self, obj):
+        request = self.context.get('request')
+        if not request or not request.user:
+            return False
+        if request.user.role in ['ADMIN', 'MANAGER']:
+            return True
+        return obj.created_by == request.user
+    
+    def get_can_delete(self, obj):
+        request = self.context.get('request')
+        if not request or not request.user:
+            return False
+        if request.user.role in ['ADMIN', 'MANAGER']:
+            return True
+        return obj.created_by == request.user
 
 
 class FinalOutcomeSerializer(serializers.ModelSerializer):
@@ -462,6 +591,33 @@ class FinalOutcomeSerializer(serializers.ModelSerializer):
 
 
 class SolutionSerializer(serializers.ModelSerializer):
+    created_by_name = serializers.SerializerMethodField()
+    can_edit = serializers.SerializerMethodField()
+    can_delete = serializers.SerializerMethodField()
+    
     class Meta:
         model = Solution
         fields = '__all__'
+        read_only_fields = ('created_at', 'updated_at')
+    
+    def get_created_by_name(self, obj):
+        if obj.created_by:
+            full_name = obj.created_by.get_full_name().strip()
+            return full_name if full_name else obj.created_by.username
+        return None
+    
+    def get_can_edit(self, obj):
+        request = self.context.get('request')
+        if not request or not request.user:
+            return False
+        if request.user.role in ['ADMIN', 'MANAGER']:
+            return True
+        return obj.created_by == request.user
+    
+    def get_can_delete(self, obj):
+        request = self.context.get('request')
+        if not request or not request.user:
+            return False
+        if request.user.role in ['ADMIN', 'MANAGER']:
+            return True
+        return obj.created_by == request.user
