@@ -155,6 +155,7 @@ class Lead(models.Model):
     source = models.CharField(max_length=100, default='Manual')
     status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='NEW')
     assigned_to = models.ForeignKey(User, related_name='leads', on_delete=models.SET_NULL, null=True, blank=True)
+    created_by = models.ForeignKey(User, related_name='lead_created_by', on_delete=models.SET_NULL, null=True, blank=True, help_text="User who created this lead")
     notes = models.TextField(blank=True, null=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
@@ -221,6 +222,7 @@ class Opportunity(models.Model):
     
     # Ownership
     assigned_to = models.ForeignKey(User, related_name='opportunities', on_delete=models.SET_NULL, null=True, blank=True)
+    created_by = models.ForeignKey(User, related_name='opportunity_created_by', on_delete=models.SET_NULL, null=True, blank=True, help_text="User who created this opportunity")
     team = models.CharField(max_length=100, blank=True, null=True)
     
     # Additional
@@ -462,6 +464,7 @@ class DBRecord(models.Model):
     # Ownership & Tracking
     db_date = models.DateField(auto_now_add=True)
     bde = models.ForeignKey(User, related_name='db_records', on_delete=models.SET_NULL, null=True, blank=True)
+    created_by = models.ForeignKey(User, related_name='dbrecord_created_by', on_delete=models.SET_NULL, null=True, blank=True, help_text="User who created this record")
     
     # Conversion tracking
     is_converted_to_lead = models.BooleanField(default=False)
@@ -604,6 +607,7 @@ class OutreachPipeline(models.Model):
     first_outreach_subject = models.TextField(blank=True, null=True, help_text="What was discussed")
     prospect_comment = models.TextField(blank=True, null=True, help_text="What prospect said")
     bde_remarks = models.TextField(blank=True, null=True, help_text="Internal notes")
+    created_by = models.ForeignKey(User, related_name='outreach_created_by', on_delete=models.SET_NULL, null=True, blank=True, help_text="User who created this outreach")
     
     # Timestamps
     created_at = models.DateTimeField(auto_now_add=True)
@@ -683,6 +687,7 @@ class FollowUp(models.Model):
     
     # Ownership & Planning
     bde = models.ForeignKey(User, related_name='followups', on_delete=models.SET_NULL, null=True)
+    created_by = models.ForeignKey(User, related_name='followup_created_by', on_delete=models.SET_NULL, null=True, blank=True, help_text="User who created this follow-up")
     bde_remarks = models.TextField(blank=True, null=True)
     next_action = models.TextField(blank=True, null=True)
     next_due_date = models.DateField(blank=True, null=True)

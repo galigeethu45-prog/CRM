@@ -86,3 +86,32 @@ class IsOwnerOrAdminManager(permissions.BasePermission):
         
         # If the object itself is a user, check if it's the same user
         return obj == request.user
+
+
+class CanEditOnlyIfCreator(permissions.BasePermission):
+    """
+    New RBAC Permission for created_by field:
+    - Admin/Manager: Can edit/delete any record
+    - Sales Rep: Can only edit/delete records they created (created_by)
+    - All: Can view all records
+    """
+    def has_permission(self, request, view):
+        # All authenticated users can list/view
+        return request.user.is_authenticated
+
+    def has_object_permission(self, request, view, obj):
+        # All authenticated users can view
+        if request.method in permissions.SAFE_METHODS:
+            return True
+        
+        # Admin and Manager can edit/delete anything
+        if request.user.role in ['ADMIN', 'MANAGER']:
+            return True
+        
+        # Sales Rep can only edit/delete if they created it
+        if request.user.role == 'SALES_REP':
+            if hasattr(obj, 'created_by'):
+                return obj.created_by == request.user
+            return False
+        
+        return False

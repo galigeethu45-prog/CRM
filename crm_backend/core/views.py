@@ -6,7 +6,7 @@ from django.db.models.functions import TruncMonth
 from django.utils import timezone
 from datetime import timedelta
 from .tasks import sync_order_with_erp, process_incoming_website_lead
-from .permissions import CanEditOnlyAssigned, CanDeleteOnlyAdminManager, IsAdminOrManager, IsAdminOnly
+from .permissions import CanEditOnlyAssigned, CanDeleteOnlyAdminManager, IsAdminOrManager, IsAdminOnly, CanEditOnlyIfCreator
 from .audit import AuditLogMixin, log_action
 from .serializers import (
     UserSerializer, CompanySerializer, ContactSerializer, LeadSerializer,
@@ -1169,19 +1169,23 @@ class WebhookLogViewSet(viewsets.ReadOnlyModelViewSet):
 
 class DBRecordViewSet(viewsets.ModelViewSet):
     """
-    ViewSet for DB Records with permissions and custom actions.
+    ViewSet for DB Records with RBAC permissions.
+    - All users: Can view all records
+    - Sales Rep: Can only edit/delete own records (created_by)
+    - Manager/Admin: Can edit/delete all records
     """
-    queryset = DBRecord.objects.all()
+    queryset = DBRecord.objects.all().order_by('-created_at')
     serializer_class = DBRecordSerializer
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [permissions.IsAuthenticated, CanEditOnlyIfCreator]
     
     def get_queryset(self):
         """
-        All BDEs can view all records, but filter for specific queries if needed.
+        All authenticated users can view all records, but can only edit/delete their own.
+        Filter by bde parameter for dashboard queries.
         """
-        queryset = DBRecord.objects.all()
+        queryset = DBRecord.objects.all().order_by('-created_at')
         
-        # Filter by BDE if requested
+        # Filter by BDE if requested (for dashboard)
         bde_id = self.request.query_params.get('bde', None)
         if bde_id:
             queryset = queryset.filter(bde_id=bde_id)
@@ -1199,29 +1203,15 @@ class DBRecordViewSet(viewsets.ModelViewSet):
         return queryset
     
     def perform_create(self, serializer):
-        """Auto-assign BDE to logged-in user if not provided"""
-        # If BDE is provided in the data, use it (admin assignment)
-        # Otherwise, auto-assign to logged-in user
+        """Auto-assign created_by and bde to logged-in user"""
         if 'bde' not in serializer.validated_data or not serializer.validated_data.get('bde'):
-            serializer.save(bde=self.request.user)
+            serializer.save(bde=self.request.user, created_by=self.request.user)
         else:
-            serializer.save()
+            serializer.save(created_by=self.request.user)
     
     def perform_update(self, serializer):
-        """
-        BDEs can only edit their own records, Admins can edit any.
-        Admins can reassign BDE.
-        """
-        instance = self.get_object()
-        if self.request.user.role != 'ADMIN' and instance.bde != self.request.user:
-            raise permissions.PermissionDenied("You can only edit your own DB Records.")
-        
-        # If BDE is in the data, use it; otherwise keep existing BDE
-        if 'bde' in serializer.validated_data:
-            serializer.save()
-        else:
-            # Keep existing BDE if not provided
-            serializer.save(bde=instance.bde)
+        """Update with RBAC check via permission class"""
+        serializer.save()
     
     @action(detail=True, methods=['post'])
     def convert_to_lead(self, request, pk=None):
@@ -1244,6 +1234,7 @@ class DBRecordViewSet(viewsets.ModelViewSet):
             source=db_record.outreach.source if hasattr(db_record, 'outreach') else 'DB Record',
             status='NEW',
             assigned_to=db_record.bde,
+            created_by=request.user,
             notes=f"Converted from DB Record: {db_record.lead_number}"
         )
         
@@ -1307,7 +1298,8 @@ class DBRecordViewSet(viewsets.ModelViewSet):
                         mobile_number=row.get('mobile_number', ''),
                         direct_number=row.get('direct_number', ''),
                         linkedin=row.get('linkedin', ''),
-                        bde=request.user
+                        bde=request.user,
+                        created_by=request.user
                     )
                     records_created += 1
                 except Exception as e:
