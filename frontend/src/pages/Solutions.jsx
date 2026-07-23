@@ -96,18 +96,17 @@ export default function Solutions() {
       </div>
 
       {/* Stats Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        {/* RBAC Legend for Sales Reps */}
-        {!isAdminOrManager && (
-          <div className="col-span-full flex items-center gap-2 px-3 py-2 bg-blue-50 border border-blue-200 rounded-lg text-xs text-blue-700 mb-2">
-            <Lock size={12} className="shrink-0" />
-            <span>
-              <strong>Sales Rep view:</strong> You can edit and delete only the solutions you created.
-              Solutions created by others are read-only.
-            </span>
-          </div>
-        )}
-      
+      {/* RBAC Legend for Sales Reps */}
+      {!isAdminOrManager && (
+        <div className="flex items-center gap-2 px-3 py-2 bg-blue-50 border border-blue-200 rounded-lg text-xs text-blue-700 mb-4">
+          <Lock size={12} className="shrink-0" />
+          <span>
+            <strong>Sales Rep view:</strong> You can edit and delete only the solutions you created.
+            Solutions created by others are read-only.
+          </span>
+        </div>
+      )}
+
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <div className="glass-card p-4 bg-gradient-to-br from-blue-50 to-indigo-50 border-blue-200">
           <div className="flex items-center justify-between">
