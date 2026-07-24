@@ -182,3 +182,47 @@
     border-right-color: var(--border);
   }
 }
+
+
+/* DB Records Table - Increased Row Height for Better Visibility */
+.db-records-table tbody tr {
+  height: 65px !important;
+}
+
+.db-records-table td {
+  padding: 18px 12px !important;
+  vertical-align: middle;
+}
+
+.db-records-table thead th {
+  padding: 12px !important;
+  font-size: 13px;
+  font-weight: 700;
+  background: #f1f5f9 !important;
+}
+
+/* Compact DB Records Layout - Remove Wasted Space */
+.db-records-page {
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+.db-records-page > div:first-child {
+  height: auto !important;
+  space-y: 0.5rem !important;
+  padding-bottom: 0.5rem !important;
+}
+
+.db-records-page .glass-panel.p-4 {
+  padding: 0.75rem !important;
+}
+
+.db-records-page .grid.gap-4 {
+  display: none !important; /* Hide stat cards */
+}
+
+.db-records-page > div:last-child {
+  flex: 1 !important;
+  min-height: 0 !important;
+}

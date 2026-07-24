@@ -29,7 +29,7 @@
 ```bash
 cd crm_backend
 ..\venv\Scripts\activate
-python manage.py runserver
+python manage.py runserver![alt text](image.png)
 ```
 
 **Terminal 2 - Frontend:**

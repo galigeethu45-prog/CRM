@@ -2,11 +2,10 @@ import { useState, useEffect, useRef } from 'react';
 import { motion } from 'framer-motion';
 
 export default function InteractiveBeeLogoBox() {
-  const beeRef = useRef(null);
+  const logoRef = useRef(null);
   const leftEyeRef = useRef(null);
   const rightEyeRef = useRef(null);
   const [mousePos, setMousePos] = useState({ x: 0, y: 0 });
-  const [beeRotation, setBeeRotation] = useState(0);
 
   useEffect(() => {
     const handleMouseMove = (e) => {
@@ -18,17 +17,16 @@ export default function InteractiveBeeLogoBox() {
   }, []);
 
   useEffect(() => {
-    if (beeRef.current && leftEyeRef.current && rightEyeRef.current) {
-      const bee = beeRef.current.getBoundingClientRect();
-      const beeCenterX = bee.left + bee.width / 2;
-      const beeCenterY = bee.top + bee.height / 2;
+    if (logoRef.current && leftEyeRef.current && rightEyeRef.current) {
+      const logo = logoRef.current.getBoundingClientRect();
+      const logoCenterX = logo.left + logo.width / 2;
+      const logoCenterY = logo.top + logo.height / 2;
 
-      // Calculate angle for body rotation
-      const angle = Math.atan2(mousePos.y - beeCenterY, mousePos.x - beeCenterX);
-      setBeeRotation((angle * 180) / Math.PI);
+      // Calculate angle for eye movement
+      const angle = Math.atan2(mousePos.y - logoCenterY, mousePos.x - logoCenterX);
 
       // Calculate pupil movement within eye sockets
-      const distance = 5; // Pupil movement radius
+      const distance = 3; // Pupil movement radius
       const leftPupilX = Math.cos(angle) * distance;
       const leftPupilY = Math.sin(angle) * distance;
       const rightPupilX = Math.cos(angle) * distance;
@@ -46,82 +44,71 @@ export default function InteractiveBeeLogoBox() {
       initial={{ scale: 0, opacity: 0 }}
       animate={{ scale: 1, opacity: 1 }}
       transition={{ delay: 0.2, type: 'spring', stiffness: 150 }}
-      className="w-20 h-20 bg-gradient-to-br from-primary-500 to-accent rounded-2xl shadow-glass-lg flex items-center justify-center overflow-hidden relative"
+      className="w-20 h-20 bg-gradient-to-br from-primary-500 via-primary-600 to-accent rounded-2xl shadow-glass-lg flex items-center justify-center overflow-hidden relative"
     >
-      {/* SVG Bee */}
+      {/* Modern Professional Logo Face */}
       <svg
-        ref={beeRef}
-        className="w-14 h-14 text-white transition-transform duration-200"
-        style={{ transform: `rotate(${beeRotation}deg)` }}
+        ref={logoRef}
+        className="w-14 h-14"
         viewBox="0 0 100 100"
         xmlns="http://www.w3.org/2000/svg"
       >
-        {/* Back Legs (left and right) */}
-        <line x1="30" y1="65" x2="15" y2="75" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-        <line x1="70" y1="65" x2="85" y2="75" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+        {/* Face Background Circle */}
+        <circle cx="50" cy="50" r="45" fill="white" fillOpacity="0.95" />
 
-        {/* Middle Legs (left and right) */}
-        <line x1="25" y1="50" x2="5" y2="55" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-        <line x1="75" y1="50" x2="95" y2="55" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+        {/* Left Eye Outer */}
+        <circle cx="38" cy="40" r="6" fill="white" stroke="white" strokeWidth="0.5" />
+        
+        {/* Left Eye Inner */}
+        <circle cx="38" cy="40" r="4" fill="#e0e7ff" />
 
-        {/* Front Legs (left and right) */}
-        <line x1="35" y1="35" x2="15" y2="30" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-        <line x1="65" y1="35" x2="85" y2="30" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+        {/* Left Eye Pupil - Interactive */}
+        <circle
+          ref={leftEyeRef}
+          cx="38"
+          cy="40"
+          r="2.5"
+          fill="#1e293b"
+          className="transition-transform duration-75"
+        />
 
-        {/* Antennae */}
-        <line x1="50" y1="20" x2="45" y2="5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-        <line x1="50" y1="20" x2="55" y2="5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-        <circle cx="45" cy="5" r="1.5" fill="currentColor" />
-        <circle cx="55" cy="5" r="1.5" fill="currentColor" />
+        {/* Right Eye Outer */}
+        <circle cx="62" cy="40" r="6" fill="white" stroke="white" strokeWidth="0.5" />
+        
+        {/* Right Eye Inner */}
+        <circle cx="62" cy="40" r="4" fill="#e0e7ff" />
 
-        {/* Wings (left and right) */}
-        {/* Left Wing */}
-        <ellipse cx="35" cy="35" rx="12" ry="20" fill="currentColor" fillOpacity="0.6" />
-        {/* Right Wing */}
-        <ellipse cx="65" cy="35" rx="12" ry="20" fill="currentColor" fillOpacity="0.6" />
+        {/* Right Eye Pupil - Interactive */}
+        <circle
+          ref={rightEyeRef}
+          cx="62"
+          cy="40"
+          r="2.5"
+          fill="#1e293b"
+          className="transition-transform duration-75"
+        />
 
-        {/* Body Segments (Yellow and Black Stripes) */}
-        {/* Segment 1 - Yellow */}
-        <ellipse cx="50" cy="40" rx="16" ry="12" fill="#FCD34D" />
+        {/* Nose - Simple Triangle */}
+        <path
+          d="M 50 45 L 47 50 L 53 50 Z"
+          fill="#cbd5e1"
+          opacity="0.6"
+        />
 
-        {/* Segment 2 - Black */}
-        <ellipse cx="50" cy="52" rx="14" ry="11" fill="currentColor" fillOpacity="0.9" />
+        {/* Mouth - Friendly Smile */}
+        <path
+          d="M 40 58 Q 50 65 60 58"
+          stroke="#cbd5e1"
+          strokeWidth="2.5"
+          fill="none"
+          strokeLinecap="round"
+        />
 
-        {/* Segment 3 - Yellow */}
-        <ellipse cx="50" cy="63" rx="13" ry="10" fill="#FCD34D" />
+        {/* Subtle Cheek Blush Left */}
+        <ellipse cx="28" cy="50" rx="5" ry="4" fill="#fed7aa" opacity="0.4" />
 
-        {/* Head */}
-        <circle cx="50" cy="25" r="10" fill="#FCD34D" />
-
-        {/* Eyes Container */}
-        <g>
-          {/* Left Eye White */}
-          <circle cx="42" cy="23" r="3.5" fill="white" />
-          {/* Left Eye Pupil */}
-          <circle
-            ref={leftEyeRef}
-            cx="42"
-            cy="23"
-            r="2"
-            fill="#1e293b"
-            className="transition-transform duration-75"
-          />
-
-          {/* Right Eye White */}
-          <circle cx="58" cy="23" r="3.5" fill="white" />
-          {/* Right Eye Pupil */}
-          <circle
-            ref={rightEyeRef}
-            cx="58"
-            cy="23"
-            r="2"
-            fill="#1e293b"
-            className="transition-transform duration-75"
-          />
-        </g>
-
-        {/* Mouth - Simple Smile */}
-        <path d="M 46 28 Q 50 30 54 28" stroke="currentColor" strokeWidth="1" fill="none" strokeLinecap="round" />
+        {/* Subtle Cheek Blush Right */}
+        <ellipse cx="72" cy="50" rx="5" ry="4" fill="#fed7aa" opacity="0.4" />
       </svg>
     </motion.div>
   );

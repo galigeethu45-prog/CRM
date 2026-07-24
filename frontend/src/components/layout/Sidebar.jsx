@@ -79,18 +79,23 @@ export default function Sidebar({ isOpen, toggleSidebar }) {
         <div className="h-16 flex items-center justify-between px-4 border-b border-slate-100 shrink-0">
           <button 
             onClick={toggleSidebar}
-            className="flex items-center gap-2 overflow-hidden hover:opacity-80 transition-opacity cursor-pointer"
+            className="flex items-center gap-2 overflow-hidden hover:opacity-80 transition-opacity cursor-pointer min-w-fit"
           >
-            <div className="w-10 h-10 rounded-lg overflow-hidden shrink-0">
-              <InteractiveBeeLogoBox />
-            </div>
-            {isOpen && (
+            {isOpen ? (
               <motion.span 
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 className="font-bold text-lg text-slate-800 tracking-tight whitespace-nowrap"
               >
                 Sales<span className="text-primary-600">Pulse</span>
+              </motion.span>
+            ) : (
+              <motion.span 
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                className="font-bold text-lg text-slate-800 tracking-tight"
+              >
+                S
               </motion.span>
             )}
           </button>

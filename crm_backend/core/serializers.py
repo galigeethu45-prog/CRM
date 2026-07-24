@@ -194,7 +194,8 @@ class LeadSerializer(serializers.ModelSerializer):
             return False
         if request.user.role in ['ADMIN', 'MANAGER']:
             return True
-        return obj.created_by == request.user
+        # Sales Rep can edit if they created it OR if assigned to them
+        return obj.created_by == request.user or obj.assigned_to == request.user
     
     def get_can_delete(self, obj):
         request = self.context.get('request')
@@ -202,7 +203,8 @@ class LeadSerializer(serializers.ModelSerializer):
             return False
         if request.user.role in ['ADMIN', 'MANAGER']:
             return True
-        return obj.created_by == request.user
+        # Sales Rep can delete if they created it OR if assigned to them
+        return obj.created_by == request.user or obj.assigned_to == request.user
 
 class OpportunitySerializer(serializers.ModelSerializer):
     company_name = serializers.CharField(source='company.name', read_only=True)
@@ -237,7 +239,8 @@ class OpportunitySerializer(serializers.ModelSerializer):
             return False
         if request.user.role in ['ADMIN', 'MANAGER']:
             return True
-        return obj.created_by == request.user
+        # Sales Rep can edit if they created it OR if assigned to them
+        return obj.created_by == request.user or obj.assigned_to == request.user
     
     def get_can_delete(self, obj):
         request = self.context.get('request')
@@ -245,7 +248,8 @@ class OpportunitySerializer(serializers.ModelSerializer):
             return False
         if request.user.role in ['ADMIN', 'MANAGER']:
             return True
-        return obj.created_by == request.user
+        # Sales Rep can delete if they created it OR if assigned to them
+        return obj.created_by == request.user or obj.assigned_to == request.user
 
 class ProductSerializer(serializers.ModelSerializer):
     class Meta:
@@ -398,8 +402,8 @@ class DBRecordSerializer(serializers.ModelSerializer):
         # Admin and Manager can edit all
         if request.user.role in ['ADMIN', 'MANAGER']:
             return True
-        # Sales Rep can only edit own records
-        return obj.created_by == request.user
+        # Sales Rep can edit if created by them OR assigned to them
+        return obj.created_by == request.user or obj.bde == request.user
     
     def get_can_delete(self, obj):
         request = self.context.get('request')
@@ -408,8 +412,8 @@ class DBRecordSerializer(serializers.ModelSerializer):
         # Admin and Manager can delete all
         if request.user.role in ['ADMIN', 'MANAGER']:
             return True
-        # Sales Rep can only delete own records
-        return obj.created_by == request.user
+        # Sales Rep can delete if created by them OR assigned to them
+        return obj.created_by == request.user or obj.bde == request.user
 
 
 class OutreachPipelineSerializer(serializers.ModelSerializer):
@@ -448,7 +452,8 @@ class OutreachPipelineSerializer(serializers.ModelSerializer):
             return False
         if request.user.role in ['ADMIN', 'MANAGER']:
             return True
-        return obj.created_by == request.user
+        # Sales Rep can edit if they created it OR if assigned to the related DB record
+        return obj.created_by == request.user or obj.db_record.bde == request.user
     
     def get_can_delete(self, obj):
         request = self.context.get('request')
@@ -456,7 +461,8 @@ class OutreachPipelineSerializer(serializers.ModelSerializer):
             return False
         if request.user.role in ['ADMIN', 'MANAGER']:
             return True
-        return obj.created_by == request.user
+        # Sales Rep can delete if they created it OR if assigned to the related DB record
+        return obj.created_by == request.user or obj.db_record.bde == request.user
 
 
 class FollowUpSerializer(serializers.ModelSerializer):
@@ -553,7 +559,8 @@ class FollowUpSerializer(serializers.ModelSerializer):
             return False
         if request.user.role in ['ADMIN', 'MANAGER']:
             return True
-        return obj.created_by == request.user
+        # Sales Rep can edit if they created it OR if assigned to the related DB record
+        return obj.created_by == request.user or obj.db_record.bde == request.user
     
     def get_can_delete(self, obj):
         request = self.context.get('request')
@@ -561,7 +568,8 @@ class FollowUpSerializer(serializers.ModelSerializer):
             return False
         if request.user.role in ['ADMIN', 'MANAGER']:
             return True
-        return obj.created_by == request.user
+        # Sales Rep can delete if they created it OR if assigned to the related DB record
+        return obj.created_by == request.user or obj.db_record.bde == request.user
 
 
 class FinalOutcomeSerializer(serializers.ModelSerializer):

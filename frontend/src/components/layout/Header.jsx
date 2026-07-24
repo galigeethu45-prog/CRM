@@ -35,9 +35,10 @@ export default function Header({ toggleSidebar }) {
       <div className="flex items-center gap-4 flex-1 max-w-md">
         <button 
           onClick={toggleSidebar}
-          className="lg:hidden p-2 -ml-2 rounded-xl hover:bg-slate-100/50 text-slate-600 transition-colors"
+          title="Toggle Sidebar"
+          className="p-2 -ml-2 rounded-xl hover:bg-slate-100/50 text-slate-600 transition-colors group"
         >
-          <Menu size={20} />
+          <Menu size={20} className="group-hover:scale-110 transition-transform" />
         </button>
 
         {/* Global Search */}

@@ -661,21 +661,24 @@ class DashboardAnalyticsView(views.APIView):
 
         def filter_dbrecords(qs):
             if bde_id:
-                qs = qs.filter(bde_id=bde_id)
+                # Include records assigned to BDE OR created by BDE
+                qs = qs.filter(Q(bde_id=bde_id) | Q(created_by_id=bde_id)).distinct()
             if start_date and end_date:
                 qs = qs.filter(db_date__range=(start_date, end_date))
             return qs
 
         def filter_outreach(qs):
             if bde_id:
-                qs = qs.filter(db_record__bde_id=bde_id)
+                # Include outreach for records assigned to BDE OR created by BDE
+                qs = qs.filter(Q(db_record__bde_id=bde_id) | Q(db_record__created_by_id=bde_id)).distinct()
             if start_date and end_date:
                 qs = qs.filter(first_outreach_date__range=(start_date, end_date))
             return qs
 
         def filter_followups(qs):
             if bde_id:
-                qs = qs.filter(db_record__bde_id=bde_id)
+                # Include followups for records assigned to BDE OR created by BDE
+                qs = qs.filter(Q(db_record__bde_id=bde_id) | Q(db_record__created_by_id=bde_id)).distinct()
             if start_date and end_date:
                 qs = qs.filter(followup_date__range=(start_date, end_date))
             return qs
@@ -696,14 +699,14 @@ class DashboardAnalyticsView(views.APIView):
 
         def filter_rfqs(qs):
             if bde_id:
-                qs = qs.filter(Q(opportunity__assigned_to_id=bde_id) | Q(company__db_records__bde_id=bde_id)).distinct()
+                qs = qs.filter(opportunity__assigned_to_id=bde_id).distinct()
             if start_date and end_date:
                 qs = qs.filter(created_at__date__range=(start_date, end_date))
             return qs
 
         def filter_orders(qs):
             if bde_id:
-                qs = qs.filter(Q(rfq__opportunity__assigned_to_id=bde_id) | Q(company__db_records__bde_id=bde_id)).distinct()
+                qs = qs.filter(rfq__opportunity__assigned_to_id=bde_id).distinct()
             if start_date and end_date:
                 qs = qs.filter(created_at__date__range=(start_date, end_date))
             return qs
@@ -786,11 +789,12 @@ class DashboardAnalyticsView(views.APIView):
             # Single BDE selected - show detailed breakdown
             try:
                 bde = User.objects.get(id=bde_id)
-                bde_dbs = DBRecord.objects.filter(bde=bde)
+                # Include records assigned to BDE OR created by BDE
+                bde_dbs = DBRecord.objects.filter(Q(bde=bde) | Q(created_by=bde)).distinct()
                 if start_date and end_date:
                     bde_dbs = bde_dbs.filter(db_date__range=(start_date, end_date))
                 
-                bde_sales = FinalOutcome.objects.filter(db_record__bde=bde, final_status='CLOSED_WON')
+                bde_sales = FinalOutcome.objects.filter(Q(db_record__bde=bde) | Q(db_record__created_by=bde), final_status='CLOSED_WON').distinct()
                 if start_date and end_date:
                     bde_sales = bde_sales.filter(closing_date__range=(start_date, end_date))
                 sales_sum = bde_sales.aggregate(total=Sum('closed_value'))['total'] or 0
@@ -807,11 +811,12 @@ class DashboardAnalyticsView(views.APIView):
             # All BDEs - show top performers
             bdes = User.objects.all()
             for bde in bdes:
-                bde_dbs = DBRecord.objects.filter(bde=bde)
+                # Include records assigned to BDE OR created by BDE
+                bde_dbs = DBRecord.objects.filter(Q(bde=bde) | Q(created_by=bde)).distinct()
                 if start_date and end_date:
                     bde_dbs = bde_dbs.filter(db_date__range=(start_date, end_date))
                 
-                bde_sales = FinalOutcome.objects.filter(db_record__bde=bde, final_status='CLOSED_WON')
+                bde_sales = FinalOutcome.objects.filter(Q(db_record__bde=bde) | Q(db_record__created_by=bde), final_status='CLOSED_WON').distinct()
                 if start_date and end_date:
                     bde_sales = bde_sales.filter(closing_date__range=(start_date, end_date))
                 sales_sum = bde_sales.aggregate(total=Sum('closed_value'))['total'] or 0
