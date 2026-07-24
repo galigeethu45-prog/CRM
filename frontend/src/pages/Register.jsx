@@ -163,14 +163,40 @@ export default function Register() {
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1.5">Email Address</label>
+            <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+              Email Address 
+              <span className="text-rose-500">*</span>
+              <span className="text-[10px] font-normal text-slate-500 block mt-0.5">
+                Must be @arraafiinfotech.com
+              </span>
+            </label>
             <div className="relative">
               <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
                 <Mail size={16} />
               </div>
-              <input type="email" name="email" value={form.email} onChange={handleChange}
-                className="glass-input w-full pl-9 text-sm" placeholder="john@company.com" required />
+              <input 
+                type="email" 
+                name="email" 
+                value={form.email} 
+                onChange={handleChange}
+                className="glass-input w-full pl-9 text-sm" 
+                placeholder="john@arraafiinfotech.com" 
+                required 
+              />
+              {form.email && !form.email.endsWith('@arraafiinfotech.com') && (
+                <div className="absolute inset-y-0 right-0 pr-3 flex items-center text-rose-500">
+                  <XIcon size={16} />
+                </div>
+              )}
+              {form.email && form.email.endsWith('@arraafiinfotech.com') && (
+                <div className="absolute inset-y-0 right-0 pr-3 flex items-center text-emerald-500">
+                  <Check size={16} />
+                </div>
+              )}
             </div>
+            {form.email && !form.email.endsWith('@arraafiinfotech.com') && (
+              <p className="text-xs text-rose-500 mt-1">⚠ Only @arraafiinfotech.com emails are allowed</p>
+            )}
           </div>
 
           <div className="grid grid-cols-2 gap-4">

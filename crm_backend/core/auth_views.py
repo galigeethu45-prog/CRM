@@ -23,13 +23,24 @@ class RegisterView(views.APIView):
     """
     User self-registration endpoint
     POST /api/v1/register/
+    Only allows @arraafiinfotech.com domain emails
     """
     permission_classes = [permissions.AllowAny]
+    ALLOWED_DOMAIN = 'arraafiinfotech.com'
 
     def post(self, request):
         serializer = UserRegistrationSerializer(data=request.data)
 
         if serializer.is_valid():
+            email = serializer.validated_data.get('email', '').lower()
+            
+            # Validate email domain
+            if not email.endswith(f'@{self.ALLOWED_DOMAIN}'):
+                return Response({
+                    'error': f'Only {self.ALLOWED_DOMAIN} email addresses are allowed for registration.',
+                    'detail': f'Please use your {self.ALLOWED_DOMAIN} email to register.'
+                }, status=status.HTTP_400_BAD_REQUEST)
+            
             # Create user
             user = serializer.save()
 
