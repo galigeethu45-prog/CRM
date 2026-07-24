@@ -6,6 +6,7 @@ import {
   CheckCircle2, AlertCircle, Eye, EyeOff, Check, X as XIcon 
 } from 'lucide-react';
 import { useAuthStore } from '../store/authStore';
+import InteractiveBeeLogoBox from '../components/logo/InteractiveBeeLogoBox';
 
 // Password rule definitions
 const PASSWORD_RULES = [
@@ -111,6 +112,11 @@ export default function Register() {
       <div className="absolute top-[-10%] left-[-10%] w-96 h-96 bg-primary-300 rounded-full mix-blend-multiply filter blur-3xl opacity-30 animate-blob"></div>
       <div className="absolute bottom-[-20%] right-[10%] w-96 h-96 bg-cyan-300 rounded-full mix-blend-multiply filter blur-3xl opacity-30 animate-blob animation-delay-4000"></div>
 
+      {/* Interactive Bee Logo - top left */}
+      <div className="absolute top-8 left-8 z-10">
+        <InteractiveBeeLogoBox />
+      </div>
+
       <motion.div
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
@@ -118,24 +124,6 @@ export default function Register() {
         className="w-full max-w-lg p-8 glass-panel z-10 my-8"
       >
         <div className="text-center mb-6">
-          <div className="w-14 h-14 bg-gradient-to-br from-primary-500 to-accent rounded-2xl mx-auto mb-3 shadow-glass-lg flex items-center justify-center overflow-hidden">
-            {/* SalesPulse Logo - Pulse Icon */}
-            <svg
-              className="w-8 h-8 text-white"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              {/* Pulse waves */}
-              <circle cx="12" cy="12" r="1" fill="currentColor" />
-              <path d="M12 8v8M8 12h8" />
-              <circle cx="12" cy="12" r="8" fill="none" />
-              <circle cx="12" cy="12" r="12" fill="none" opacity="0.5" />
-            </svg>
-          </div>
           <h2 className="text-2xl font-bold text-slate-800">Create Your Account</h2>
           <p className="text-slate-500 mt-1 text-sm">Get started with SalesPulse</p>
         </div>

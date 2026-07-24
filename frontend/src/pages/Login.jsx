@@ -1,89 +1,9 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { Lock, Mail, ArrowRight, Eye, EyeOff, Loader2 } from 'lucide-react';
 import { useAuthStore } from '../store/authStore';
-
-// Cursor-tracking robot component
-function CursorTrackingRobot() {
-  const robotRef = useRef(null);
-  const leftEyeRef = useRef(null);
-  const rightEyeRef = useRef(null);
-  const [mousePos, setMousePos] = useState({ x: 0, y: 0 });
-
-  useEffect(() => {
-    const handleMouseMove = (e) => {
-      setMousePos({ x: e.clientX, y: e.clientY });
-    };
-
-    window.addEventListener('mousemove', handleMouseMove);
-    return () => window.removeEventListener('mousemove', handleMouseMove);
-  }, []);
-
-  useEffect(() => {
-    if (robotRef.current && leftEyeRef.current && rightEyeRef.current) {
-      const robot = robotRef.current.getBoundingClientRect();
-      const robotCenterX = robot.left + robot.width / 2;
-      const robotCenterY = robot.top + robot.height / 2;
-
-      const angle = Math.atan2(mousePos.y - robotCenterY, mousePos.x - robotCenterX);
-      const distance = 8; // Pupil movement radius
-
-      // Left eye pupil
-      const leftPupilX = Math.cos(angle) * distance;
-      const leftPupilY = Math.sin(angle) * distance;
-      leftEyeRef.current.style.transform = `translate(${leftPupilX}px, ${leftPupilY}px)`;
-
-      // Right eye pupil
-      const rightPupilX = Math.cos(angle) * distance;
-      const rightPupilY = Math.sin(angle) * distance;
-      rightEyeRef.current.style.transform = `translate(${rightPupilX}px, ${rightPupilY}px)`;
-    }
-  }, [mousePos]);
-
-  return (
-    <motion.div
-      ref={robotRef}
-      initial={{ scale: 0, opacity: 0 }}
-      animate={{ scale: 1, opacity: 1 }}
-      transition={{ delay: 0.3, type: 'spring', stiffness: 150 }}
-      className="flex flex-col items-center gap-3"
-    >
-      {/* Robot body */}
-      <div className="relative w-24 h-32 bg-gradient-to-b from-slate-300 to-slate-400 rounded-2xl shadow-lg border-4 border-slate-400">
-        {/* Head */}
-        <div className="absolute top-1 left-1/2 -translate-x-1/2 w-20 h-12 bg-gradient-to-b from-slate-200 to-slate-300 rounded-xl border-2 border-slate-400 shadow-md">
-          {/* Eyes container */}
-          <div className="flex items-center justify-center gap-4 h-full px-2">
-            {/* Left eye */}
-            <div className="w-4 h-4 bg-white rounded-full border-2 border-slate-400 relative flex items-center justify-center overflow-hidden">
-              <div
-                ref={leftEyeRef}
-                className="w-2 h-2 bg-slate-900 rounded-full transition-transform duration-75"
-              />
-            </div>
-            {/* Right eye */}
-            <div className="w-4 h-4 bg-white rounded-full border-2 border-slate-400 relative flex items-center justify-center overflow-hidden">
-              <div
-                ref={rightEyeRef}
-                className="w-2 h-2 bg-slate-900 rounded-full transition-transform duration-75"
-              />
-            </div>
-          </div>
-        </div>
-
-        {/* Mouth */}
-        <div className="absolute bottom-3 left-1/2 -translate-x-1/2 w-8 h-1 bg-slate-400 rounded-full"></div>
-
-        {/* Arms */}
-        <div className="absolute top-8 left-0 w-1 h-6 bg-slate-400 rounded-full -translate-x-2"></div>
-        <div className="absolute top-8 right-0 w-1 h-6 bg-slate-400 rounded-full translate-x-2"></div>
-      </div>
-
-      <p className="text-xs text-slate-500 font-medium text-center">👋 I'm watching your cursor!</p>
-    </motion.div>
-  );
-}
+import InteractiveBeeLogoBox from '../components/logo/InteractiveBeeLogoBox';
 
 export default function Login() {
   const [email, setEmail] = useState('');
@@ -134,9 +54,9 @@ export default function Login() {
       <div className="absolute top-[20%] right-[-10%] w-96 h-96 bg-accent-light rounded-full mix-blend-multiply filter blur-3xl opacity-30 animate-blob animation-delay-2000"></div>
       <div className="absolute bottom-[-20%] left-[20%] w-96 h-96 bg-cyan-300 rounded-full mix-blend-multiply filter blur-3xl opacity-30 animate-blob animation-delay-4000"></div>
 
-      {/* Cursor-tracking robot - top left */}
+      {/* Interactive Bee Logo - top left */}
       <div className="absolute top-8 left-8 z-10">
-        <CursorTrackingRobot />
+        <InteractiveBeeLogoBox />
       </div>
 
       <motion.div 
@@ -146,29 +66,6 @@ export default function Login() {
         className="w-full max-w-md p-8 glass-panel z-20"
       >
         <div className="text-center mb-8">
-          <motion.div 
-            initial={{ scale: 0 }}
-            animate={{ scale: 1 }}
-            transition={{ delay: 0.2, type: 'spring', stiffness: 200 }}
-            className="w-16 h-16 bg-gradient-to-br from-primary-500 to-accent rounded-2xl mx-auto mb-4 shadow-glass-lg flex items-center justify-center overflow-hidden"
-          >
-            {/* SalesPulse Logo - Pulse Icon */}
-            <svg
-              className="w-10 h-10 text-white"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              {/* Pulse waves */}
-              <circle cx="12" cy="12" r="1" fill="currentColor" />
-              <path d="M12 8v8M8 12h8" />
-              <circle cx="12" cy="12" r="8" fill="none" />
-              <circle cx="12" cy="12" r="12" fill="none" opacity="0.5" />
-            </svg>
-          </motion.div>
           <h2 className="text-3xl font-bold text-slate-800">Welcome Back</h2>
           <p className="text-slate-500 mt-2">Sign in to your SalesPulse workspace</p>
         </div>

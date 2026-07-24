@@ -3,6 +3,7 @@ import { NavLink } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { usePreferences } from '../../hooks/usePreferences';
 import { usePermissions } from '../../hooks/usePermissions';
+import InteractiveBeeLogoBox from '../logo/InteractiveBeeLogoBox';
 import { 
   LayoutDashboard, 
   Users, 
@@ -80,22 +81,8 @@ export default function Sidebar({ isOpen, toggleSidebar }) {
             onClick={toggleSidebar}
             className="flex items-center gap-2 overflow-hidden hover:opacity-80 transition-opacity cursor-pointer"
           >
-            <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-primary-500 to-accent flex items-center justify-center shrink-0 shadow-sm overflow-hidden">
-              <svg
-                className="w-5 h-5 text-white"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              >
-                {/* Pulse icon */}
-                <circle cx="12" cy="12" r="1" fill="currentColor" />
-                <path d="M12 8v8M8 12h8" />
-                <circle cx="12" cy="12" r="8" fill="none" />
-                <circle cx="12" cy="12" r="12" fill="none" opacity="0.5" />
-              </svg>
+            <div className="w-10 h-10 rounded-lg overflow-hidden shrink-0">
+              <InteractiveBeeLogoBox />
             </div>
             {isOpen && (
               <motion.span 

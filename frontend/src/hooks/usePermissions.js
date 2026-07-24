@@ -18,15 +18,40 @@ export function usePermissions() {
   const isSalesRep = role === 'SALES_REP';
   const isAdminOrManager = isAdmin || isManager;
 
+  /**
+   * Core RBAC check: can the current user edit/delete a given record?
+   * Uses the backend-provided can_edit / can_delete flags when present.
+   * Falls back to created_by comparison.
+   */
+  const canEditRecord = (record) => {
+    if (!record) return false;
+    if (isAdminOrManager) return true;
+    // Backend provides this flag directly
+    if (typeof record.can_edit === 'boolean') return record.can_edit;
+    // Fallback: check created_by id
+    if (record.created_by !== undefined) return record.created_by === user?.id;
+    // Legacy: assigned_to fallback
+    if (record.assigned_to !== undefined) return record.assigned_to === user?.id;
+    return false;
+  };
+
+  const canDeleteRecord = (record) => {
+    if (!record) return false;
+    if (isAdminOrManager) return true;
+    if (typeof record.can_delete === 'boolean') return record.can_delete;
+    if (record.created_by !== undefined) return record.created_by === user?.id;
+    return false;
+  };
+
   return {
     role,
     isAdmin,
     isManager,
     isSalesRep,
     isAdminOrManager,
+    currentUserId: user?.id,
 
-    // Feature-level permissions.
-    // NOTE: Per business requirement, MANAGER has the same access as ADMIN.
+    // Feature-level permissions (same for Admin & Manager)
     canManageUsers: isAdminOrManager,
     canManageAutomations: isAdminOrManager,
     canManageSolutions: isAdminOrManager,
@@ -35,15 +60,8 @@ export function usePermissions() {
     canViewAllReports: isAdminOrManager,
     canBulkOperations: isAdminOrManager,
 
-    /**
-     * Check if the current user can edit a record.
-     * Sales Reps can edit only records assigned to them.
-     */
-    canEditRecord: (record) => {
-      if (isAdminOrManager) return true;
-      if (!record) return false;
-      // Sales rep can edit only their assigned records
-      return record.assigned_to === user?.id || record.assigned_to === null;
-    },
+    // Record-level RBAC
+    canEditRecord,
+    canDeleteRecord,
   };
 }

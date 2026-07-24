@@ -2,13 +2,14 @@ import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { 
   Database, Search, Plus, Filter, Download, Upload, 
-  MoreVertical, Mail, Phone, ExternalLink, Calendar, Loader2,
-  CheckCircle, AlertCircle, XCircle, Info, Edit, Trash2
+  Mail, Calendar, Loader2,
+  CheckCircle, AlertCircle, XCircle, Info, Edit, Trash2, Lock
 } from 'lucide-react';
 import axiosInstance from '../api/axios';
 import DBRecordModal from '../components/modals/DBRecordModal';
 import { useConfirm } from '../components/ConfirmProvider';
 import { useToast } from '../components/Toast';
+import { usePermissions } from '../hooks/usePermissions';
 
 const DATA_STATUS_COLORS = {
   'FULL': 'bg-emerald-100 text-emerald-700 border-emerald-200',
@@ -37,6 +38,7 @@ export default function DBRecords() {
   const [filterDateTo, setFilterDateTo] = useState('');
   const { confirm } = useConfirm();
   const { addToast } = useToast();
+  const { canEditRecord, canDeleteRecord, isAdminOrManager } = usePermissions();
 
   useEffect(() => {
     fetchRecords();
@@ -76,17 +78,30 @@ export default function DBRecords() {
     }
   };
 
-  const handleDelete = async (recordId) => {
-    const ok = await confirm({ title: 'Delete Record?', message: 'This action cannot be undone. The record will be permanently deleted.', variant: 'danger', confirmText: 'Yes, Delete' });
+  const handleDelete = async (record) => {
+    if (!canDeleteRecord(record)) {
+      addToast("You can only delete records you created.", 'error');
+      return;
+    }
+    const ok = await confirm({ title: 'Delete Record?', message: 'This action cannot be undone.', variant: 'danger', confirmText: 'Yes, Delete' });
     if (ok) {
       try {
-        await axiosInstance.delete(`db-records/${recordId}/`);
+        await axiosInstance.delete(`db-records/${record.serial_number}/`);
         addToast('Record deleted successfully', 'success');
         fetchRecords();
       } catch (error) {
         addToast('Error deleting: ' + (error.response?.data?.detail || error.message), 'error');
       }
     }
+  };
+
+  const handleEdit = (record) => {
+    if (!canEditRecord(record)) {
+      addToast("You can only edit records you created.", 'error');
+      return;
+    }
+    setEditingRecord(record);
+    setIsModalOpen(true);
   };
 
   const filteredRecords = records.filter(r => {
@@ -100,7 +115,6 @@ export default function DBRecords() {
     return matchesSearch && matchesFilter && matchesBDE && matchesDate;
   });
 
-  // Get unique BDE names for filter dropdown
   const uniqueBDEs = [...new Set(records.map(r => r.bde_name || 'Unassigned'))];
 
   return (
@@ -109,7 +123,7 @@ export default function DBRecords() {
       animate={{ opacity: 1, y: 0 }}
       className="space-y-6 h-full flex flex-col"
     >
-      {/* Header Section */}
+      {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-3xl font-bold text-slate-800 flex items-center gap-3">
@@ -130,19 +144,17 @@ export default function DBRecords() {
               onChange={async (e) => {
                 const file = e.target.files[0];
                 if (!file) return;
-                
                 const formData = new FormData();
                 formData.append('file', file);
-                
                 try {
                   setLoading(true);
                   const response = await axiosInstance.post('db-records/bulk_upload/', formData, {
                     headers: { 'Content-Type': 'multipart/form-data' }
                   });
-                  alert(response.data.detail);
+                  addToast(response.data.detail, 'success');
                   fetchRecords();
                 } catch (err) {
-                  alert("Import failed: " + (err.response?.data?.error || err.message));
+                  addToast("Import failed: " + (err.response?.data?.error || err.message), 'error');
                 } finally {
                   setLoading(false);
                 }
@@ -153,44 +165,19 @@ export default function DBRecords() {
               <span className="hidden sm:inline">Import CSV</span>
             </button>
           </div>
-          <a 
-            href="/db_records_import_template.csv"
-            download="db_records_import_template.csv"
-            className="glass-button text-slate-600 flex items-center gap-2 hover:text-primary-600"
-          >
+          <a href="/db_records_import_template.csv" download className="glass-button text-slate-600 flex items-center gap-2 hover:text-primary-600">
             <Download size={18} />
             <span className="hidden sm:inline">Template</span>
           </a>
           <button 
             onClick={() => {
-              const headers = ["Lead Number", "Company Name", "Website", "Industry", "Location", "Country", "Revenue", "Employee Count", "ERP System", "Contact Name", "Designation", "Email", "Mobile Number", "Direct Number", "LinkedIn", "Email Validation", "Data Status", "BDE", "DB Date"];
+              const headers = ["Lead Number","Company Name","Website","Industry","Location","Country","Revenue","Employee Count","ERP System","Contact Name","Designation","Email","Mobile Number","Direct Number","LinkedIn","Email Validation","Data Status","BDE","DB Date"];
               const rows = records.map(r => [
-                r.lead_number, 
-                `"${(r.company_name || '').replace(/"/g, '""')}"`,
-                r.website || '', 
-                r.industry || '', 
-                r.location || '', 
-                r.country || '', 
-                r.revenue || '', 
-                r.employee_count || '', 
-                r.erp_system || '', 
-                `"${(r.contact_name || '').replace(/"/g, '""')}"`,
-                r.designation || '', 
-                r.email || '', 
-                r.mobile_number || '', 
-                r.direct_number || '', 
-                r.linkedin || '', 
-                r.email_validation_display || '', 
-                r.data_status_display || '', 
-                r.bde_name || '', 
-                r.db_date || ''
+                r.lead_number,`"${(r.company_name||'').replace(/"/g,'""')}"`,r.website||'',r.industry||'',r.location||'',r.country||'',r.revenue||'',r.employee_count||'',r.erp_system||'',`"${(r.contact_name||'').replace(/"/g,'""')}"`,r.designation||'',r.email||'',r.mobile_number||'',r.direct_number||'',r.linkedin||'',r.email_validation_display||'',r.data_status_display||'',r.bde_name||'',r.db_date||''
               ]);
-              const csvContent = "data:text/csv;charset=utf-8," 
-                + headers.join(",") + "\n" 
-                + rows.map(e => e.join(",")).join("\n");
-              const encodedUri = encodeURI(csvContent);
+              const csv = "data:text/csv;charset=utf-8,"+headers.join(",")+"\n"+rows.map(e=>e.join(",")).join("\n");
               const link = document.createElement("a");
-              link.setAttribute("href", encodedUri);
+              link.setAttribute("href", encodeURI(csv));
               link.setAttribute("download", "db_records_export.csv");
               document.body.appendChild(link);
               link.click();
@@ -202,10 +189,7 @@ export default function DBRecords() {
             <span className="hidden sm:inline">Export</span>
           </button>
           <button 
-            onClick={() => {
-              setEditingRecord(null);
-              setIsModalOpen(true);
-            }}
+            onClick={() => { setEditingRecord(null); setIsModalOpen(true); }}
             className="glass-button-primary flex items-center gap-2 relative overflow-hidden group"
           >
             <div className="absolute inset-0 bg-white/20 translate-y-full group-hover:translate-y-0 transition-transform duration-300"></div>
@@ -215,7 +199,7 @@ export default function DBRecords() {
         </div>
       </div>
 
-      {/* Filters and Search */}
+      {/* Filters */}
       <div className="glass-panel p-4 flex flex-col gap-4 border-t-4 border-t-primary-500 rounded-xl">
         <div className="flex flex-col md:flex-row items-center gap-4">
           <div className="relative flex-1 w-full">
@@ -228,51 +212,27 @@ export default function DBRecords() {
               onChange={(e) => setSearchTerm(e.target.value)}
             />
           </div>
-          
           <div className="flex items-center gap-3 w-full md:w-auto flex-wrap">
-            <select 
-              className="glass-input h-11 min-w-[130px] appearance-none cursor-pointer"
-              value={filterStatus}
-              onChange={(e) => setFilterStatus(e.target.value)}
-            >
+            <select className="glass-input h-11 min-w-[130px]" value={filterStatus} onChange={(e) => setFilterStatus(e.target.value)}>
               <option value="ALL">All Status</option>
               <option value="FULL">Full Record</option>
               <option value="LIMITED">Limited</option>
               <option value="INCOMPLETE">Incomplete</option>
               <option value="NO_RECORD">No Record</option>
             </select>
-            <select 
-              className="glass-input h-11 min-w-[130px] appearance-none cursor-pointer"
-              value={filterBDE}
-              onChange={(e) => setFilterBDE(e.target.value)}
-            >
+            <select className="glass-input h-11 min-w-[130px]" value={filterBDE} onChange={(e) => setFilterBDE(e.target.value)}>
               <option value="ALL">All BDEs</option>
-              {uniqueBDEs.map(bde => (
-                <option key={bde} value={bde}>{bde}</option>
-              ))}
+              {uniqueBDEs.map(bde => <option key={bde} value={bde}>{bde}</option>)}
             </select>
           </div>
         </div>
         <div className="flex items-center gap-3 flex-wrap">
           <label className="text-xs font-medium text-slate-500">Date Range:</label>
-          <input 
-            type="date" 
-            className="glass-input h-9 text-sm"
-            value={filterDateFrom}
-            onChange={(e) => setFilterDateFrom(e.target.value)}
-          />
+          <input type="date" className="glass-input h-9 text-sm" value={filterDateFrom} onChange={(e) => setFilterDateFrom(e.target.value)} />
           <span className="text-slate-400 text-sm">to</span>
-          <input 
-            type="date" 
-            className="glass-input h-9 text-sm"
-            value={filterDateTo}
-            onChange={(e) => setFilterDateTo(e.target.value)}
-          />
+          <input type="date" className="glass-input h-9 text-sm" value={filterDateTo} onChange={(e) => setFilterDateTo(e.target.value)} />
           {(filterDateFrom || filterDateTo || filterBDE !== 'ALL' || filterStatus !== 'ALL') && (
-            <button 
-              onClick={() => { setFilterDateFrom(''); setFilterDateTo(''); setFilterBDE('ALL'); setFilterStatus('ALL'); }}
-              className="text-xs text-red-500 hover:text-red-700 font-medium"
-            >
+            <button onClick={() => { setFilterDateFrom(''); setFilterDateTo(''); setFilterBDE('ALL'); setFilterStatus('ALL'); }} className="text-xs text-red-500 hover:text-red-700 font-medium">
               Clear Filters
             </button>
           )}
@@ -281,57 +241,37 @@ export default function DBRecords() {
 
       {/* Stats Cards */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        <div className="glass-panel p-4 stats-card">
-          <div className="flex items-center gap-3">
-            <div className="p-2 bg-emerald-100 rounded-lg">
-              <CheckCircle size={20} className="text-emerald-600" />
-            </div>
-            <div>
-              <p className="text-xs text-slate-500 font-bold uppercase">Full Records</p>
-              <p className="text-2xl font-bold text-slate-800">
-                {records.filter(r => r.data_status === 'FULL').length}
-              </p>
-            </div>
-          </div>
-        </div>
-        <div className="glass-panel p-4 stats-card">
-          <div className="flex items-center gap-3">
-            <div className="p-2 bg-amber-100 rounded-lg">
-              <AlertCircle size={20} className="text-amber-600" />
-            </div>
-            <div>
-              <p className="text-xs text-slate-500 font-bold uppercase">Limited</p>
-              <p className="text-2xl font-bold text-slate-800">
-                {records.filter(r => r.data_status === 'LIMITED').length}
-              </p>
+        {[
+          { label: 'Full Records', count: records.filter(r => r.data_status === 'FULL').length, icon: CheckCircle, color: 'emerald' },
+          { label: 'Limited', count: records.filter(r => r.data_status === 'LIMITED').length, icon: AlertCircle, color: 'amber' },
+          { label: 'Incomplete', count: records.filter(r => r.data_status === 'INCOMPLETE').length, icon: Info, color: 'orange' },
+          { label: 'Total Records', count: records.length, icon: Database, color: 'primary' },
+        ].map(({ label, count, icon: Icon, color }) => (
+          <div key={label} className="glass-panel p-4 stats-card">
+            <div className="flex items-center gap-3">
+              <div className={`p-2 bg-${color}-100 rounded-lg`}>
+                <Icon size={20} className={`text-${color}-600`} />
+              </div>
+              <div>
+                <p className="text-xs text-slate-500 font-bold uppercase">{label}</p>
+                <p className="text-2xl font-bold text-slate-800">{count}</p>
+              </div>
             </div>
           </div>
-        </div>
-        <div className="glass-panel p-4 stats-card">
-          <div className="flex items-center gap-3">
-            <div className="p-2 bg-orange-100 rounded-lg">
-              <Info size={20} className="text-orange-600" />
-            </div>
-            <div>
-              <p className="text-xs text-slate-500 font-bold uppercase">Incomplete</p>
-              <p className="text-2xl font-bold text-slate-800">
-                {records.filter(r => r.data_status === 'INCOMPLETE').length}
-              </p>
-            </div>
-          </div>
-        </div>
-        <div className="glass-panel p-4 stats-card">
-          <div className="flex items-center gap-3">
-            <div className="p-2 bg-primary-100 rounded-lg">
-              <Database size={20} className="text-primary-600" />
-            </div>
-            <div>
-              <p className="text-xs text-slate-500 font-bold uppercase">Total Records</p>
-              <p className="text-2xl font-bold text-slate-800">{records.length}</p>
-            </div>
-          </div>
-        </div>
+        ))}
       </div>
+
+      {/* RBAC Legend */}
+      {!isAdminOrManager && (
+        <div className="flex items-center gap-4 text-xs text-slate-500 px-1 flex-wrap">
+          <span className="flex items-center gap-1.5 bg-blue-50 border border-blue-200 text-blue-600 px-3 py-1.5 rounded-full font-medium">
+            <Edit size={12} /> Your records — editable
+          </span>
+          <span className="flex items-center gap-1.5 bg-slate-50 border border-slate-200 text-slate-500 px-3 py-1.5 rounded-full font-medium">
+            <Lock size={12} /> Others' records — read-only
+          </span>
+        </div>
+      )}
 
       {/* Records Table */}
       <div className="glass-panel relative overflow-hidden flex-1 shrink-0 rounded-2xl shadow-glass border border-glass-border flex flex-col">
@@ -353,95 +293,107 @@ export default function DBRecords() {
                   <th className="p-4 font-semibold text-slate-700">Contact Details</th>
                   <th className="p-4 font-semibold text-slate-700">Data Status</th>
                   <th className="p-4 font-semibold text-slate-700">Email Validation</th>
-                  <th className="p-4 font-semibold text-slate-700">BDE</th>
+                  <th className="p-4 font-semibold text-slate-700">BDE / Created By</th>
                   <th className="p-4 font-semibold text-slate-700">DB Date</th>
                   <th className="p-4 font-semibold text-slate-700 text-right pr-6">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-glass-border">
                 <AnimatePresence>
-                  {filteredRecords.map((record, idx) => (
-                    <motion.tr 
-                      initial={{ opacity: 0, y: 10 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      transition={{ delay: Math.min(idx * 0.05, 0.5) }}
-                      key={record.serial_number} 
-                      className={`group hover:bg-white/40 transition-colors ${selectedRecords.includes(record.serial_number) ? 'bg-primary-50/50' : ''}`}
-                    >
-                      <td className="p-4 pl-6">
-                        <input 
-                          type="checkbox" 
-                          checked={selectedRecords.includes(record.serial_number)}
-                          onChange={() => handleSelectOne(record.serial_number)}
-                          className="rounded text-primary-500 focus:ring-primary-500 h-4 w-4" 
-                        />
-                      </td>
-                      <td className="p-4">
-                        <span className="font-mono text-sm font-bold text-primary-600">{record.lead_number}</span>
-                      </td>
-                      <td className="p-4">
-                        <div>
+                  {filteredRecords.map((record, idx) => {
+                    const editable = canEditRecord(record);
+                    const deletable = canDeleteRecord(record);
+                    return (
+                      <motion.tr 
+                        initial={{ opacity: 0, y: 10 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        transition={{ delay: Math.min(idx * 0.03, 0.4) }}
+                        key={record.serial_number} 
+                        className={`group transition-colors ${
+                          selectedRecords.includes(record.serial_number) ? 'bg-primary-50/50' : 
+                          editable ? 'hover:bg-white/40' : 'hover:bg-slate-50/60 opacity-90'
+                        }`}
+                      >
+                        <td className="p-4 pl-6">
+                          <input type="checkbox" checked={selectedRecords.includes(record.serial_number)} onChange={() => handleSelectOne(record.serial_number)} className="rounded text-primary-500 focus:ring-primary-500 h-4 w-4" />
+                        </td>
+                        <td className="p-4">
+                          <div className="flex items-center gap-2">
+                            <span className="font-mono text-sm font-bold text-primary-600">{record.lead_number}</span>
+                            {!editable && (
+                              <span title="Read-only — created by another user" className="inline-flex items-center gap-1 px-1.5 py-0.5 bg-slate-100 text-slate-400 text-[10px] font-semibold rounded border border-slate-200">
+                                <Lock size={9} /> Read-only
+                              </span>
+                            )}
+                          </div>
+                        </td>
+                        <td className="p-4">
                           <p className="font-semibold text-slate-800">{record.company_name}</p>
                           <p className="text-xs text-slate-500">{record.industry || 'N/A'} • {record.location || 'N/A'}</p>
-                        </div>
-                      </td>
-                      <td className="p-4">
-                        <p className="font-medium text-slate-800">{record.contact_name}</p>
-                        <div className="flex items-center gap-3 text-xs text-slate-500 mt-1">
-                          {record.email && <span className="flex items-center gap-1"><Mail size={10} /> {record.email}</span>}
-                        </div>
-                      </td>
-                      <td className="p-4">
-                        <span className={`px-3 py-1 text-xs font-semibold rounded-full border ${DATA_STATUS_COLORS[record.data_status]}`}>
-                          {record.data_status_display}
-                        </span>
-                      </td>
-                      <td className="p-4">
-                        <span className={`px-2 py-1 text-xs font-semibold rounded ${EMAIL_VALIDATION_COLORS[record.email_validation]}`}>
-                          {record.email_validation_display}
-                        </span>
-                      </td>
-                      <td className="p-4">
-                        <span className="text-sm font-medium text-slate-700">{record.bde_name || 'Unassigned'}</span>
-                      </td>
-                      <td className="p-4">
-                        <span className="text-sm text-slate-600">{new Date(record.db_date).toLocaleDateString()}</span>
-                      </td>
-                      <td className="p-4 pr-6 text-right">
-                        <div className="flex items-center justify-end gap-1">
-                          <button 
-                            onClick={() => {
-                              setEditingRecord(record);
-                              setIsModalOpen(true);
-                            }}
-                            className="p-2 text-blue-500 hover:text-blue-700 transition-colors rounded-lg hover:bg-blue-50"
-                            title="Edit Record"
-                          >
-                            <Edit size={18} />
-                          </button>
-                          <button 
-                            onClick={() => handleDelete(record.serial_number)}
-                            className="p-2 text-red-500 hover:text-red-700 transition-colors rounded-lg hover:bg-red-50"
-                            title="Delete Record"
-                          >
-                            <Trash2 size={18} />
-                          </button>
-                          {!record.is_converted_to_lead && (
+                        </td>
+                        <td className="p-4">
+                          <p className="font-medium text-slate-800">{record.contact_name}</p>
+                          <div className="flex items-center gap-3 text-xs text-slate-500 mt-1">
+                            {record.email && <span className="flex items-center gap-1"><Mail size={10} /> {record.email}</span>}
+                          </div>
+                        </td>
+                        <td className="p-4">
+                          <span className={`px-3 py-1 text-xs font-semibold rounded-full border ${DATA_STATUS_COLORS[record.data_status]}`}>
+                            {record.data_status_display}
+                          </span>
+                        </td>
+                        <td className="p-4">
+                          <span className={`px-2 py-1 text-xs font-semibold rounded ${EMAIL_VALIDATION_COLORS[record.email_validation]}`}>
+                            {record.email_validation_display}
+                          </span>
+                        </td>
+                        <td className="p-4">
+                          <p className="text-sm font-medium text-slate-700">{record.bde_name || 'Unassigned'}</p>
+                          {record.created_by_name && record.created_by_name !== record.bde_name && (
+                            <p className="text-xs text-slate-400 mt-0.5">by {record.created_by_name}</p>
+                          )}
+                        </td>
+                        <td className="p-4">
+                          <span className="text-sm text-slate-600">{record.db_date ? new Date(record.db_date).toLocaleDateString() : '—'}</span>
+                        </td>
+                        <td className="p-4 pr-6 text-right">
+                          <div className="flex items-center justify-end gap-1">
+                            {/* Edit button — disabled for others' records */}
                             <button 
-                              onClick={() => handleConvertToLead(record.serial_number)}
-                              className="p-2 text-emerald-500 hover:text-emerald-700 transition-colors rounded-lg hover:bg-emerald-50 text-xs font-bold"
-                              title="Convert to Lead"
+                              onClick={() => handleEdit(record)}
+                              disabled={!editable}
+                              className={`p-2 rounded-lg transition-colors ${editable ? 'text-blue-500 hover:text-blue-700 hover:bg-blue-50 cursor-pointer' : 'text-slate-300 cursor-not-allowed'}`}
+                              title={editable ? 'Edit Record' : 'Read-only — not your record'}
                             >
-                              CONVERT
+                              <Edit size={18} />
                             </button>
-                          )}
-                          {record.is_converted_to_lead && (
-                            <span className="text-xs text-emerald-600 font-bold">✓ CONVERTED</span>
-                          )}
-                        </div>
-                      </td>
-                    </motion.tr>
-                  ))}
+                            {/* Delete button — disabled for others' records */}
+                            <button 
+                              onClick={() => handleDelete(record)}
+                              disabled={!deletable}
+                              className={`p-2 rounded-lg transition-colors ${deletable ? 'text-red-500 hover:text-red-700 hover:bg-red-50 cursor-pointer' : 'text-slate-300 cursor-not-allowed'}`}
+                              title={deletable ? 'Delete Record' : 'Read-only — not your record'}
+                            >
+                              <Trash2 size={18} />
+                            </button>
+                            {/* Convert button — available for all */}
+                            {!record.is_converted_to_lead && (
+                              <button 
+                                onClick={() => handleConvertToLead(record.serial_number)}
+                                className="p-2 text-emerald-500 hover:text-emerald-700 transition-colors rounded-lg hover:bg-emerald-50 text-xs font-bold"
+                                title="Convert to Lead"
+                              >
+                                CONVERT
+                              </button>
+                            )}
+                            {record.is_converted_to_lead && (
+                              <span className="text-xs text-emerald-600 font-bold">✓ CONVERTED</span>
+                            )}
+                          </div>
+                        </td>
+                      </motion.tr>
+                    );
+                  })}
                 </AnimatePresence>
               </tbody>
             </table>
@@ -449,16 +401,10 @@ export default function DBRecords() {
         )}
 
         {!loading && filteredRecords.length === 0 && (
-          <motion.div 
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            className="absolute inset-0 flex flex-col items-center justify-center text-center p-8 bg-white/50 backdrop-blur-sm z-10"
-          >
+          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="absolute inset-0 flex flex-col items-center justify-center text-center p-8 bg-white/50 backdrop-blur-sm z-10">
             <Database size={48} className="text-slate-400 mb-4" />
             <h3 className="text-xl font-bold text-slate-800">No records found</h3>
-            <p className="text-slate-500 max-w-sm mt-2">
-              {searchTerm ? "Try adjusting your search criteria." : "Start by adding your first DB record."}
-            </p>
+            <p className="text-slate-500 max-w-sm mt-2">{searchTerm ? "Try adjusting your search criteria." : "Start by adding your first DB record."}</p>
           </motion.div>
         )}
       </div>
@@ -472,13 +418,9 @@ export default function DBRecords() {
         </div>
       )}
 
-      {/* Modal */}
       <DBRecordModal 
         isOpen={isModalOpen}
-        onClose={() => {
-          setIsModalOpen(false);
-          setEditingRecord(null);
-        }}
+        onClose={() => { setIsModalOpen(false); setEditingRecord(null); }}
         onSuccess={fetchRecords}
         record={editingRecord}
       />
