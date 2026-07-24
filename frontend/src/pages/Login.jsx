@@ -150,12 +150,27 @@ export default function Login() {
             initial={{ scale: 0 }}
             animate={{ scale: 1 }}
             transition={{ delay: 0.2, type: 'spring', stiffness: 200 }}
-            className="w-16 h-16 bg-gradient-to-br from-primary-500 to-accent rounded-2xl mx-auto mb-4 shadow-glass-lg flex items-center justify-center"
+            className="w-16 h-16 bg-gradient-to-br from-primary-500 to-accent rounded-2xl mx-auto mb-4 shadow-glass-lg flex items-center justify-center overflow-hidden"
           >
-            <span className="text-2xl font-bold text-white">C</span>
+            {/* SalesPulse Logo - Pulse Icon */}
+            <svg
+              className="w-10 h-10 text-white"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              {/* Pulse waves */}
+              <circle cx="12" cy="12" r="1" fill="currentColor" />
+              <path d="M12 8v8M8 12h8" />
+              <circle cx="12" cy="12" r="8" fill="none" />
+              <circle cx="12" cy="12" r="12" fill="none" opacity="0.5" />
+            </svg>
           </motion.div>
           <h2 className="text-3xl font-bold text-slate-800">Welcome Back</h2>
-          <p className="text-slate-500 mt-2">Sign in to your CRM workspace</p>
+          <p className="text-slate-500 mt-2">Sign in to your SalesPulse workspace</p>
         </div>
 
         <form onSubmit={handleLogin} className="space-y-6">

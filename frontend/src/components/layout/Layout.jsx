@@ -36,7 +36,7 @@ export default function Layout() {
         </main>
       </div>
 
-      {/* Floating AI CRM Copilot */}
+      {/* Floating AI SalesPulse Copilot */}
       <CopilotChat />
     </div>
   );

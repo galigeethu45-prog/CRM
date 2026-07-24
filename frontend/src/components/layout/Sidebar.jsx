@@ -80,8 +80,22 @@ export default function Sidebar({ isOpen, toggleSidebar }) {
             onClick={toggleSidebar}
             className="flex items-center gap-2 overflow-hidden hover:opacity-80 transition-opacity cursor-pointer"
           >
-            <div className="w-8 h-8 rounded-lg bg-slate-800 flex items-center justify-center shrink-0 shadow-sm">
-              <span className="text-white font-bold text-lg leading-none">C</span>
+            <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-primary-500 to-accent flex items-center justify-center shrink-0 shadow-sm overflow-hidden">
+              <svg
+                className="w-5 h-5 text-white"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                {/* Pulse icon */}
+                <circle cx="12" cy="12" r="1" fill="currentColor" />
+                <path d="M12 8v8M8 12h8" />
+                <circle cx="12" cy="12" r="8" fill="none" />
+                <circle cx="12" cy="12" r="12" fill="none" opacity="0.5" />
+              </svg>
             </div>
             {isOpen && (
               <motion.span 
@@ -89,7 +103,7 @@ export default function Sidebar({ isOpen, toggleSidebar }) {
                 animate={{ opacity: 1 }}
                 className="font-bold text-lg text-slate-800 tracking-tight whitespace-nowrap"
               >
-                CRM<span className="text-primary-600">Track</span>
+                Sales<span className="text-primary-600">Pulse</span>
               </motion.span>
             )}
           </button>

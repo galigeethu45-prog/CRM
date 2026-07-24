@@ -579,7 +579,7 @@ export default function Settings() {
                     <Paintbrush size={18} className="text-primary-600" />
                     Appearance
                   </h3>
-                  <p className="text-sm text-slate-600">Customize how the CRM looks and feels</p>
+                  <p className="text-sm text-slate-600">Customize how SalesPulse looks and feels</p>
                   
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                     {[
@@ -727,7 +727,7 @@ export default function Settings() {
                       { key: 'email_tasks', label: 'Task Assignments & Updates', desc: 'Get notified when tasks are assigned to you or updated' },
                       { key: 'email_leads', label: 'New Leads', desc: 'Receive alerts when new leads are created or assigned' },
                       { key: 'email_opportunities', label: 'Opportunity Updates', desc: 'Updates on opportunities you\'re involved with' },
-                      { key: 'email_daily_summary', label: 'Daily Summary', desc: 'Daily digest of your CRM activity and pending items' }
+                      { key: 'email_daily_summary', label: 'Daily Summary', desc: 'Daily digest of your SalesPulse activity and pending items' }
                     ].map(item => (
                       <label key={item.key} className="flex items-start gap-4 p-4 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 transition-all cursor-pointer">
                         <input 
@@ -987,7 +987,7 @@ export default function Settings() {
                       </div>
                       <div>
                         <h3 className="font-bold text-slate-800 text-lg">Activity Audit Trail</h3>
-                        <p className="text-sm text-slate-500">Track all important actions across the CRM</p>
+                        <p className="text-sm text-slate-500">Track all important actions across SalesPulse</p>
                       </div>
                     </div>
                     <button
@@ -1009,7 +1009,7 @@ export default function Settings() {
                     <div className="py-12 text-center text-slate-400">
                       <History size={40} className="mx-auto mb-3 opacity-20" />
                       <p className="text-sm font-medium text-slate-600">No activity logged yet</p>
-                      <p className="text-xs">Actions will appear here as users interact with the CRM</p>
+                      <p className="text-xs">Actions will appear here as users interact with SalesPulse</p>
                     </div>
                   ) : (
                     <div className="overflow-x-auto">

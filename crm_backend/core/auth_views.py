@@ -56,9 +56,9 @@ class RegisterView(views.APIView):
 
             try:
                 send_mail(
-                    subject='Verify your email - CRM Application',
+                    subject='Verify your email - SalesPulse',
                     message=(
-                        "Welcome to our CRM!\n\n"
+                        "Welcome to SalesPulse!\n\n"
                         "Please verify your email by clicking the link below:\n"
                         f"{verification_link}\n\n"
                         "This link will expire in 24 hours.\n\n"
@@ -152,7 +152,7 @@ class ResendVerificationView(views.APIView):
             verification_link = f"{settings.FRONTEND_URL}/verify-email/{verification_token}"
 
             send_mail(
-                subject='Verify your email - CRM Application',
+                subject='Verify your email - SalesPulse',
                 message=(
                     "Please verify your email by clicking the link below:\n"
                     f"{verification_link}\n\n"
@@ -292,7 +292,7 @@ class PasswordResetRequestView(views.APIView):
 
             try:
                 send_mail(
-                    subject='Password Reset Request - CRM Application',
+                    subject='Password Reset Request - SalesPulse',
                     message=(
                         "You requested a password reset.\n\n"
                         "Click the link below to reset your password:\n"

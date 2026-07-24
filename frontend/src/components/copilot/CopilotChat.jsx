@@ -23,12 +23,12 @@ const SUGGESTIONS = [
 const SOURCE_INFO = {
   gemini: { label: 'Gemini AI', color: '#4f46e5', bg: '#eef2ff', icon: <Sparkles size={8} /> },
   groq:   { label: 'Groq AI',   color: '#dc2626', bg: '#fef2f2', icon: <Zap size={8} /> },
-  orm_agent: { label: 'CRM Agent', color: '#059669', bg: '#ecfdf5', icon: <Database size={8} /> },
+  orm_agent: { label: 'SalesPulse AI', color: '#059669', bg: '#ecfdf5', icon: <Database size={8} /> },
 };
 
 // ─── Thinking messages shown while waiting for API ───────────────────────────
 const THINKING_MSGS = [
-  '🔍 Querying your CRM database...',
+  '🔍 Querying your SalesPulse database...',
   '🧠 Analyzing the data...',
   '⚙️  Running database tools...',
   '📊 Calculating metrics...',
@@ -116,8 +116,8 @@ export default function CopilotChat() {
       id: 1,
       sender: 'bot',
       text: (
-        "👋 Hi! I'm your **CRM AI Copilot** — powered by Gemini AI with real-time database access.\n\n" +
-        "I can answer any question about your CRM: deals, payments, leads, BDE performance, and more. " +
+        "👋 Hi! I'm your **SalesPulse AI Copilot** — powered by Gemini AI with real-time database access.\n\n" +
+        "I can answer any question about your SalesPulse: deals, payments, leads, BDE performance, and more. " +
         "I can also create tasks, convert records, and run bulk actions.\n\n" +
         "Try asking: *'Show pipeline overview'* or *'How many payments are successful?'*"
       ),
@@ -396,7 +396,7 @@ export default function CopilotChat() {
 
                   <div>
                     <div className="flex items-center gap-2">
-                      <span className="text-white font-bold text-sm leading-none">CRM AI Copilot</span>
+                      <span className="text-white font-bold text-sm leading-none">SalesPulse AI</span>
                       <span className="px-1.5 py-0.5 rounded-full text-[9px] font-black text-indigo-300"
                         style={{ background: 'rgba(99,102,241,0.2)', border: '1px solid rgba(99,102,241,0.35)' }}>
                         RAG
@@ -582,7 +582,7 @@ export default function CopilotChat() {
                     value={inputValue}
                     onChange={e => setInputValue(e.target.value)}
                     onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleSend(); } }}
-                    placeholder="Ask anything about your CRM data..."
+                    placeholder="Ask anything about your SalesPulse data..."
                     disabled={loading}
                     className="flex-1 py-2.5 text-xs bg-transparent outline-none placeholder:text-slate-400"
                     style={{ color: isDark ? '#e5edf7' : '#334155' }}
@@ -605,7 +605,7 @@ export default function CopilotChat() {
 
                 {/* Footer note */}
                 <p className="text-center text-[9px] text-slate-400 font-medium mt-1.5">
-                  ✨ Gemini AI · Live CRM Database · Function-Calling RAG
+                  ✨ Gemini AI · Live SalesPulse Database · Function-Calling RAG
                 </p>
               </div>
 
