@@ -129,6 +129,20 @@ class LoginView(views.APIView):
         elif email:
             user = User.objects.filter(email=email).first()
 
+        # DEBUG: Print what we received and found
+        print("="*60, flush=True)
+        print("LOGIN DEBUG:", flush=True)
+        print(f"  username from request: {username}", flush=True)
+        print(f"  email from request: {email}", flush=True)
+        print(f"  password length: {len(password) if password else 0}", flush=True)
+        print(f"  matched user: {user.username if user else None}", flush=True)
+        print(f"  user.is_active: {user.is_active if user else None}", flush=True)
+        print(f"  user.is_superuser: {user.is_superuser if user else None}", flush=True)
+        print(f"  user.is_staff: {user.is_staff if user else None}", flush=True)
+        print(f"  user.email_verified: {user.email_verified if user else None}", flush=True)
+        print(f"  check_password: {user.check_password(password) if user else None}", flush=True)
+        print("="*60, flush=True)
+
         # If user not found, return generic error
         if not user:
             logger.warning(f"Login failed - user not found: {username or email}")
@@ -148,6 +162,12 @@ class LoginView(views.APIView):
         # Authenticate the user
         # NOTE: authenticate() needs the request parameter for some authentication backends
         auth_user = authenticate(request=request, username=user.username, password=password)
+        
+        # DEBUG: Print auth result
+        print(f"authenticate() result: {auth_user}", flush=True)
+        print(f"authenticate() returned None: {auth_user is None}", flush=True)
+        print("="*60, flush=True)
+        
         if auth_user is None:
             logger.warning(f"Login failed - authentication failed for user: {user.username}")
             logger.debug(f"Has usable password: {user.has_usable_password()}")
