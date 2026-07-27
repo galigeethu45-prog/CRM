@@ -6,7 +6,8 @@ Registration, Email Verification, and Audit Logs
 from rest_framework import status, views, permissions
 from rest_framework.response import Response
 from rest_framework.decorators import api_view, permission_classes
-from django.contrib.auth import get_user_model
+from rest_framework_simplejwt.tokens import RefreshToken
+from django.contrib.auth import get_user_model, authenticate
 from django.core.mail import send_mail
 from django.conf import settings
 from django.utils.crypto import get_random_string
@@ -87,6 +88,89 @@ class RegisterView(views.APIView):
             }, status=status.HTTP_201_CREATED)
 
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+
+class LoginView(views.APIView):
+    """
+    Custom login endpoint with detailed error messages
+    POST /api/v1/login/
+    Accepts: username or email + password
+    Returns: access_token, refresh_token, user_info
+    """
+    permission_classes = [permissions.AllowAny]
+
+    def post(self, request):
+        username = request.data.get('username', '').strip()
+        email = request.data.get('email', '').strip()
+        password = request.data.get('password', '')
+
+        if not password:
+            return Response({
+                'error': 'Password is required'
+            }, status=status.HTTP_400_BAD_REQUEST)
+
+        if not username and not email:
+            return Response({
+                'error': 'Either username or email is required'
+            }, status=status.HTTP_400_BAD_REQUEST)
+
+        # Try to find user by username or email
+        user = None
+        if username:
+            user = User.objects.filter(username=username).first()
+            if not user:
+                # Also try email if username provided but not found
+                user = User.objects.filter(email=username).first()
+        elif email:
+            user = User.objects.filter(email=email).first()
+
+        # If user not found, return generic error
+        if not user:
+            return Response({
+                'error': 'Invalid credentials. Username/email or password is incorrect.'
+            }, status=status.HTTP_401_UNAUTHORIZED)
+
+        # Check if user is active
+        if not user.is_active:
+            return Response({
+                'error': 'This account has been deactivated. Please contact administration.'
+            }, status=status.HTTP_401_UNAUTHORIZED)
+
+        # Authenticate the user
+        auth_user = authenticate(username=user.username, password=password)
+        if auth_user is None:
+            return Response({
+                'error': 'Invalid credentials. Username/email or password is incorrect.'
+            }, status=status.HTTP_401_UNAUTHORIZED)
+
+        # Check email verification (optional for now - superusers bypass this)
+        if not user.email_verified and user.role != 'ADMIN':
+            return Response({
+                'error': 'Please verify your email before logging in.',
+                'detail': 'Check your email for the verification link.',
+                'unverified': True
+            }, status=status.HTTP_403_FORBIDDEN)
+
+        # Generate JWT tokens
+        refresh = RefreshToken.for_user(auth_user)
+
+        # Log the login action
+        log_action(user, 'LOGIN', user, details="User logged in", request=request)
+
+        return Response({
+            'access': str(refresh.access_token),
+            'refresh': str(refresh),
+            'user': {
+                'id': user.id,
+                'username': user.username,
+                'email': user.email,
+                'first_name': user.first_name,
+                'last_name': user.last_name,
+                'role': user.role,
+                'email_verified': user.email_verified,
+                'is_active': user.is_active,
+            }
+        }, status=status.HTTP_200_OK)
 
 
 class VerifyEmailView(views.APIView):

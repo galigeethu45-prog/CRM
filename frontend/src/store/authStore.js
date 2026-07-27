@@ -21,8 +21,10 @@ export const useAuthStore = create((set) => ({
     set({ isLoading: true, error: null });
     
     try {
-        const response = await axios.post(`${API_BASE_URL}token/`, {
+        // Use the custom login endpoint instead of default token endpoint
+        const response = await axios.post(`${API_BASE_URL}login/`, {
             username: email,
+            email: email,
             password: password
         });
 
@@ -44,11 +46,14 @@ export const useAuthStore = create((set) => ({
         
         return { success: true };
     } catch (error) {
+        const errorMessage = error.response?.data?.error || 
+                            error.response?.data?.detail || 
+                            'Invalid credentials';
         set({ 
             isLoading: false, 
-            error: error.response?.data?.detail || 'Invalid credentials'
+            error: errorMessage
         });
-        return { success: false, error: error.response?.data?.detail || 'Invalid credentials' };
+        return { success: false, error: errorMessage };
     }
   },
 

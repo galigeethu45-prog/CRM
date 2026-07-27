@@ -10,7 +10,7 @@ from .views import (
     CopilotChatView
 )
 from .auth_views import (
-    RegisterView, VerifyEmailView, ResendVerificationView, 
+    RegisterView, LoginView, VerifyEmailView, ResendVerificationView, 
     ChangePasswordView, ProfileView, get_audit_logs
 )
 
@@ -43,6 +43,7 @@ urlpatterns = [
     path('dashboard/custom-report/', DashboardCustomReportView.as_view(), name='dashboard_custom_report'),
     
     # Authentication & User Management
+    path('login/', LoginView.as_view(), name='login'),
     path('register/', RegisterView.as_view(), name='register'),
     path('verify-email/', VerifyEmailView.as_view(), name='verify_email'),
     path('resend-verification/', ResendVerificationView.as_view(), name='resend_verification'),
