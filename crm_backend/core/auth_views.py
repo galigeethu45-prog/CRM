@@ -104,6 +104,11 @@ class LoginView(views.APIView):
         email = request.data.get('email', '').strip()
         password = request.data.get('password', '')
 
+        # Log the attempt for debugging
+        import logging
+        logger = logging.getLogger(__name__)
+        logger.info(f"Login attempt - username: {username}, email: {email}")
+
         if not password:
             return Response({
                 'error': 'Password is required'
@@ -126,25 +131,34 @@ class LoginView(views.APIView):
 
         # If user not found, return generic error
         if not user:
+            logger.warning(f"Login failed - user not found: {username or email}")
             return Response({
                 'error': 'Invalid credentials. Username/email or password is incorrect.'
             }, status=status.HTTP_401_UNAUTHORIZED)
 
+        logger.info(f"User found: {user.username}, is_active: {user.is_active}, is_superuser: {user.is_superuser}")
+
         # Check if user is active
         if not user.is_active:
+            logger.warning(f"Login failed - user inactive: {user.username}")
             return Response({
                 'error': 'This account has been deactivated. Please contact administration.'
             }, status=status.HTTP_401_UNAUTHORIZED)
 
         # Authenticate the user
-        auth_user = authenticate(username=user.username, password=password)
+        # NOTE: authenticate() needs the request parameter for some authentication backends
+        auth_user = authenticate(request=request, username=user.username, password=password)
         if auth_user is None:
+            logger.warning(f"Login failed - authentication failed for user: {user.username}")
+            logger.debug(f"Has usable password: {user.has_usable_password()}")
             return Response({
                 'error': 'Invalid credentials. Username/email or password is incorrect.'
             }, status=status.HTTP_401_UNAUTHORIZED)
 
-        # Check email verification (optional for now - superusers bypass this)
-        if not user.email_verified and user.role != 'ADMIN':
+        logger.info(f"Authentication successful for: {user.username}")
+
+        # Check email verification (bypass for superusers and staff)
+        if not user.email_verified and not user.is_superuser and not user.is_staff:
             return Response({
                 'error': 'Please verify your email before logging in.',
                 'detail': 'Check your email for the verification link.',
