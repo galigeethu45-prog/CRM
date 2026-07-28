@@ -45,38 +45,11 @@ class RegisterView(views.APIView):
             # Create user
             user = serializer.save()
 
-            # Generate email verification token with 24-hour expiry
-            verification_token = get_random_string(64)
-            user.email_verification_token = verification_token
-            user.email_verification_token_expires = timezone.now() + timedelta(hours=24)
-            user.email_verified = False
-            user.save()
-
-            # Send verification email
-            verification_link = f"{settings.FRONTEND_URL}/verify-email/{verification_token}"
-
-            try:
-                send_mail(
-                    subject='Verify your email - SalesPulse',
-                    message=(
-                        "Welcome to SalesPulse!\n\n"
-                        "Please verify your email by clicking the link below:\n"
-                        f"{verification_link}\n\n"
-                        "This link will expire in 24 hours.\n\n"
-                        "If you didn't create this account, please ignore this email."
-                    ),
-                    from_email=settings.DEFAULT_FROM_EMAIL,
-                    recipient_list=[user.email],
-                    fail_silently=True,
-                )
-            except Exception as e:
-                print(f"Failed to send verification email: {e}")
-
             # Log registration
             log_action(user, 'CREATE', user, details="User registered", request=request)
 
             return Response({
-                'message': 'Registration successful. Please check your email to verify your account.',
+                'message': 'Registration successful. You can now log in.',
                 'user': {
                     'id': user.id,
                     'email': user.email,
@@ -169,14 +142,6 @@ class LoginView(views.APIView):
             }, status=status.HTTP_401_UNAUTHORIZED)
 
         logger.info(f"Authentication successful for: {user.username}")
-
-        # Check email verification (bypass for superusers and staff)
-        if not user.email_verified and not user.is_superuser and not user.is_staff:
-            return Response({
-                'error': 'Please verify your email before logging in.',
-                'detail': 'Check your email for the verification link.',
-                'unverified': True
-            }, status=status.HTTP_403_FORBIDDEN)
 
         # Generate JWT tokens
         refresh = RefreshToken.for_user(auth_user)

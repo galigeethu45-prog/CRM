@@ -775,11 +775,6 @@ class DashboardAnalyticsView(views.APIView):
             month_str = month_date.strftime('%b')
             match = next((m for m in monthly_rev_qs if m['month'] and m['month'].month == month_date.month), None)
             val = float(match['total']) if match and match['total'] else 0.0
-            
-            if val == 0.0 and DBRecord.objects.count() == 0:
-                mock_vals = [12000, 15000, 18000, 14200, 22000, 29000]
-                val = mock_vals[5-i]
-            
             revenue_by_month.append({'month': month_str, 'revenue': val})
 
         bde_chart = []
@@ -828,14 +823,7 @@ class DashboardAnalyticsView(views.APIView):
                         'dbs_created': bde_dbs.count()
                     })
         
-        if not bde_chart:
-            bde_chart = [
-                {'name': 'Admin BDE', 'sales': 45000.0, 'dbs_created': 24},
-                {'name': 'Sarah Jenkins', 'sales': 32000.0, 'dbs_created': 18},
-                {'name': 'Michael Scott', 'sales': 12000.0, 'dbs_created': 15}
-            ]
-        else:
-            bde_chart = sorted(bde_chart, key=lambda x: x['sales'], reverse=True)[:5]
+        bde_chart = sorted(bde_chart, key=lambda x: x['sales'], reverse=True)[:5]
 
         funnel = {
             'dbrecords': total_dbrecords,
@@ -847,11 +835,6 @@ class DashboardAnalyticsView(views.APIView):
             'orders': filter_orders(Order.objects.all()).count(),
             'won_deals': closed_won
         }
-        if sum(funnel.values()) == 0:
-            funnel = {
-                'dbrecords': 120, 'outreach': 84, 'followups': 62, 'leads': 45,
-                'opportunities': 30, 'rfqs': 25, 'orders': 18, 'won_deals': 12
-            }
 
         dbrecords_status_mix = [
             {'name': 'Full Record', 'value': filter_dbrecords(DBRecord.objects.filter(data_status='FULL')).count()},
@@ -859,13 +842,6 @@ class DashboardAnalyticsView(views.APIView):
             {'name': 'Incomplete Record', 'value': filter_dbrecords(DBRecord.objects.filter(data_status='INCOMPLETE')).count()},
             {'name': 'No Record', 'value': filter_dbrecords(DBRecord.objects.filter(data_status='NO_RECORD')).count()},
         ]
-        if sum(item['value'] for item in dbrecords_status_mix) == 0:
-            dbrecords_status_mix = [
-                {'name': 'Full Record', 'value': 28},
-                {'name': 'Limited Record', 'value': 14},
-                {'name': 'Incomplete Record', 'value': 8},
-                {'name': 'No Record', 'value': 3},
-            ]
 
         dbrecords_email_validation = [
             {'name': 'Match', 'value': filter_dbrecords(DBRecord.objects.filter(email_validation='MATCH')).count()},
@@ -873,11 +849,6 @@ class DashboardAnalyticsView(views.APIView):
             {'name': 'Personal Email', 'value': filter_dbrecords(DBRecord.objects.filter(email_validation='PERSONAL_EMAIL')).count()},
             {'name': 'Missing Info', 'value': filter_dbrecords(DBRecord.objects.filter(email_validation='MISSING_INFO')).count()},
         ]
-        if sum(item['value'] for item in dbrecords_email_validation) == 0:
-            dbrecords_email_validation = [
-                {'name': 'Match', 'value': 35}, {'name': 'Mismatch', 'value': 6},
-                {'name': 'Personal Email', 'value': 9}, {'name': 'Missing Info', 'value': 3}
-            ]
 
         outreach_methods = [
             {'name': 'Calls', 'value': filter_outreach(OutreachPipeline.objects.filter(first_outreach_method='CALL')).count()},
@@ -886,12 +857,6 @@ class DashboardAnalyticsView(views.APIView):
             {'name': 'LinkedIn', 'value': filter_outreach(OutreachPipeline.objects.filter(first_outreach_method='LINKEDIN')).count()},
             {'name': 'Meetings', 'value': filter_outreach(OutreachPipeline.objects.filter(first_outreach_method__in=['F2F_MEETING', 'VIRTUAL_MEETING'])).count()},
         ]
-        if sum(item['value'] for item in outreach_methods) == 0:
-            outreach_methods = [
-                {'name': 'Calls', 'value': 42}, {'name': 'Emails', 'value': 29},
-                {'name': 'WhatsApp', 'value': 18}, {'name': 'LinkedIn', 'value': 12},
-                {'name': 'Meetings', 'value': 8}
-            ]
 
         outreach_status = [
             {'name': 'Fresh', 'value': filter_outreach(OutreachPipeline.objects.filter(status='FRESH')).count()},
@@ -900,12 +865,6 @@ class DashboardAnalyticsView(views.APIView):
             {'name': 'Qualified', 'value': filter_outreach(OutreachPipeline.objects.filter(status='QUALIFIED')).count()},
             {'name': 'Unqualified', 'value': filter_outreach(OutreachPipeline.objects.filter(status='UNQUALIFIED')).count()},
         ]
-        if sum(item['value'] for item in outreach_status) == 0:
-            outreach_status = [
-                {'name': 'Fresh', 'value': 15}, {'name': 'Connected', 'value': 32},
-                {'name': 'Followed Up', 'value': 24}, {'name': 'Qualified', 'value': 18},
-                {'name': 'Unqualified', 'value': 5}
-            ]
 
         followups_aging = [
             {'name': 'Fresh (0-7d)', 'value': filter_followups(FollowUp.objects.filter(aging_bucket='FRESH')).count()},
@@ -913,31 +872,18 @@ class DashboardAnalyticsView(views.APIView):
             {'name': 'Cold (15-30d)', 'value': filter_followups(FollowUp.objects.filter(aging_bucket='COLD')).count()},
             {'name': 'Dead (30d+)', 'value': filter_followups(FollowUp.objects.filter(aging_bucket='DEAD')).count()},
         ]
-        if sum(item['value'] for item in followups_aging) == 0:
-            followups_aging = [
-                {'name': 'Fresh (0-7d)', 'value': 22}, {'name': 'Warm (8-14d)', 'value': 15},
-                {'name': 'Cold (15-30d)', 'value': 8}, {'name': 'Dead (30d+)', 'value': 4}
-            ]
 
         followups_priority = [
             {'name': 'High', 'value': filter_followups(FollowUp.objects.filter(followup_priority='HIGH')).count()},
             {'name': 'Medium', 'value': filter_followups(FollowUp.objects.filter(followup_priority='MEDIUM')).count()},
             {'name': 'Low', 'value': filter_followups(FollowUp.objects.filter(followup_priority='LOW')).count()},
         ]
-        if sum(item['value'] for item in followups_priority) == 0:
-            followups_priority = [
-                {'name': 'High', 'value': 18}, {'name': 'Medium', 'value': 24}, {'name': 'Low', 'value': 12}
-            ]
 
         task_priority = [
             {'name': 'High', 'value': filter_tasks(Task.objects.filter(priority='HIGH')).count()},
             {'name': 'Medium', 'value': filter_tasks(Task.objects.filter(priority='MEDIUM')).count()},
             {'name': 'Low', 'value': filter_tasks(Task.objects.filter(priority='LOW')).count()},
         ]
-        if sum(item['value'] for item in task_priority) == 0:
-            task_priority = [
-                {'name': 'High', 'value': 5}, {'name': 'Medium', 'value': 12}, {'name': 'Low', 'value': 8}
-            ]
 
         rfq_status_mix = [
             {'name': 'Draft', 'value': filter_rfqs(RFQ.objects.filter(status='DRAFT')).count()},
@@ -945,11 +891,6 @@ class DashboardAnalyticsView(views.APIView):
             {'name': 'Approved', 'value': filter_rfqs(RFQ.objects.filter(status='APPROVED')).count()},
             {'name': 'Ordered', 'value': filter_rfqs(RFQ.objects.filter(status='ORDERED')).count()},
         ]
-        if sum(item['value'] for item in rfq_status_mix) == 0:
-            rfq_status_mix = [
-                {'name': 'Draft', 'value': 4}, {'name': 'Submitted', 'value': 9},
-                {'name': 'Approved', 'value': 6}, {'name': 'Ordered', 'value': 5}
-            ]
 
         order_status_mix = [
             {'name': 'Draft', 'value': filter_orders(Order.objects.filter(status='DRAFT')).count()},
@@ -958,27 +899,12 @@ class DashboardAnalyticsView(views.APIView):
             {'name': 'Delivered', 'value': filter_orders(Order.objects.filter(status='DELIVERED')).count()},
             {'name': 'Cancelled', 'value': filter_orders(Order.objects.filter(status='CANCELLED')).count()},
         ]
-        if sum(item['value'] for item in order_status_mix) == 0:
-            order_status_mix = [
-                {'name': 'Draft', 'value': 2}, {'name': 'Processing', 'value': 6},
-                {'name': 'Shipped', 'value': 4}, {'name': 'Delivered', 'value': 8}, {'name': 'Cancelled', 'value': 1}
-            ]
 
         stages_qs = filter_opportunities(Opportunity.objects.all()).values('stage').annotate(count=Count('id'))
         opportunity_stages = [{'name': s['stage'].replace('_', ' '), 'value': s['count']} for s in stages_qs]
-        if not opportunity_stages:
-            opportunity_stages = [
-                {'name': 'Lead', 'value': 12}, {'name': 'Qualified', 'value': 8},
-                {'name': 'Proposal', 'value': 6}, {'name': 'Negotiation', 'value': 3}
-            ]
 
         sources_qs = filter_leads(Lead.objects.all()).values('source').annotate(count=Count('id'))
         lead_sources = [{'name': s['source'] or 'General', 'value': s['count']} for s in sources_qs]
-        if not lead_sources:
-            lead_sources = [
-                {'name': 'Manual Entry', 'value': 24}, {'name': 'Website Form', 'value': 18},
-                {'name': 'Imported CSV', 'value': 12}, {'name': 'AI Extractor', 'value': 6}
-            ]
 
         solutions_status = [
             {'name': 'Active offering', 'value': Solution.objects.filter(is_active=True).count()},

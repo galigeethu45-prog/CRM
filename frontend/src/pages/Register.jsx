@@ -92,8 +92,8 @@ export default function Register() {
           </div>
           <h2 className="text-2xl font-bold text-slate-800">Registration Successful!</h2>
           <p className="text-slate-500 mt-2">
-            We've sent a verification link to <span className="font-semibold text-slate-700">{form.email}</span>.
-            Please check your inbox to verify your account.
+            Your account <span className="font-semibold text-slate-700">{form.email}</span> has been created successfully.
+            You can now log in to your account.
           </p>
           <button
             onClick={() => navigate('/login')}

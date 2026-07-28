@@ -9,6 +9,13 @@ from .automations import trigger_rules_for_event
 
 User = get_user_model()
 
+@receiver(post_save, sender=User)
+def set_superuser_role(sender, instance, created, **kwargs):
+    """Automatically set role=ADMIN for superusers"""
+    if instance.is_superuser and instance.role != 'ADMIN':
+        instance.role = 'ADMIN'
+        User.objects.filter(pk=instance.pk).update(role='ADMIN')
+
 @receiver(post_save, sender=Lead)
 def lead_created_handler(sender, instance, created, **kwargs):
     if created:
