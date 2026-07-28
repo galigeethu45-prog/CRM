@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { 
   Database, Search, Plus, Download, Upload, 
   Mail, Edit, Trash2, Lock, Loader2, ChevronRight, ChevronLeft,
-  CheckCircle, AlertCircle, Info
+  CheckCircle, AlertCircle, Info, Phone
 } from 'lucide-react';
 import axiosInstance from '../api/axios';
 import DBRecordModal from '../components/modals/DBRecordModal';
@@ -200,6 +200,69 @@ export default function DBRecords() {
 
           {/* BUTTONS - Consistent Style */}
           <div className="flex items-center gap-2 flex-shrink-0">
+            {selectedRecords.length > 0 && (
+              <button 
+                onClick={async () => {
+                  const ok = await confirm({ 
+                    title: 'Delete Selected Records?', 
+                    message: `This will permanently delete ${selectedRecords.length} record(s). This action cannot be undone.`, 
+                    variant: 'danger' 
+                  });
+                  if (ok) {
+                    try {
+                      setLoading(true);
+                      let deletedCount = 0;
+                      const deleteErrors = [];
+                      
+                      for (const recordId of selectedRecords) {
+                        try {
+                          await axiosInstance.delete(`db-records/${recordId}/`);
+                          deletedCount++;
+                        } catch (error) {
+                          deleteErrors.push(`Failed to delete ${recordId}`);
+                        }
+                      }
+                      
+                      if (deletedCount > 0) {
+                        addToast(`Successfully deleted ${deletedCount} record(s)`, 'success');
+                      }
+                      if (deleteErrors.length > 0) {
+                        addToast(`${deleteErrors.length} records failed to delete`, 'error');
+                      }
+                      
+                      setSelectedRecords([]);
+                      fetchRecords();
+                    } catch (error) {
+                      console.error('Bulk delete error:', error);
+                      addToast('Error deleting records', 'error');
+                    } finally {
+                      setLoading(false);
+                    }
+                  }
+                }}
+                className="text-sm px-4 py-2 bg-red-500 text-white rounded-full hover:bg-red-600 flex items-center gap-2 font-medium transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+                disabled={loading}
+              >
+                <Trash2 size={16} />
+                Delete ({selectedRecords.length})
+              </button>
+            )}
+
+            <button 
+              onClick={() => {
+                const link = document.createElement("a");
+                link.href = "/db_records_import_template.csv";
+                link.download = "db_records_import_template.csv";
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+              }}
+              className="text-sm px-4 py-2 border-2 border-slate-400 text-slate-700 rounded-full hover:bg-slate-100 flex items-center gap-2 font-medium transition-all"
+            >
+              <Download size={16} />
+              Template
+            </button>
+
             <div className="relative group">
               <input 
                 type="file" 
@@ -208,10 +271,26 @@ export default function DBRecords() {
                 onChange={async (e) => {
                   const file = e.target.files?.[0];
                   if (!file) return;
+                  
+                  // Show import dialog for BDE assignment
+                  const bdeOptions = uniqueBDEs.map(bde => ({ value: bde, label: bde }));
+                  const selfOption = { value: 'SELF', label: 'Assign to Me' };
+                  
+                  // Simple prompt - you'll see we'll improve this with a better modal
+                  const assignTo = window.prompt(
+                    `Assign imported records to BDE or Self?\n\nOptions:\n${bdeOptions.map(b => b.label).join('\n')}\nASSIGN TO SELF\n\nEnter your choice:`,
+                    'ASSIGN TO SELF'
+                  );
+                  
+                  if (!assignTo) return;
+                  
                   try {
                     setLoading(true);
                     const formData = new FormData();
                     formData.append('file', file);
+                    formData.append('assign_to', assignTo === 'ASSIGN TO SELF' ? 'SELF' : assignTo);
+                    formData.append('use_today_date', 'true');
+                    
                     const response = await axiosInstance.post('db-records/bulk_upload/', formData, {
                       headers: { 'Content-Type': 'multipart/form-data' }
                     });
@@ -302,11 +381,12 @@ export default function DBRecords() {
                     <thead className="sticky top-0 z-10 bg-slate-100 border-b border-slate-300">
                       <tr>
                         <th className="px-4 py-3 w-10">
-                          <input type="checkbox" className="w-4 h-4 rounded" onChange={handleSelectAll} />
+                          <input type="checkbox" className="w-4 h-4 rounded" onChange={handleSelectAll} checked={selectedRecords.length === records.length && records.length > 0} />
                         </th>
                         <th className="px-4 py-3 font-bold text-sm text-slate-700">Lead #</th>
                         <th className="px-4 py-3 font-bold text-sm text-slate-700">Company</th>
                         <th className="px-4 py-3 font-bold text-sm text-slate-700">Contact</th>
+                        <th className="px-4 py-3 font-bold text-sm text-slate-700">Mobile</th>
                         <th className="px-4 py-3 font-bold text-sm text-slate-700">Email</th>
                         <th className="px-4 py-3 font-bold text-sm text-slate-700">Data Status</th>
                         <th className="px-4 py-3 font-bold text-sm text-slate-700">Email Val.</th>
@@ -319,7 +399,7 @@ export default function DBRecords() {
                       {currentRecords.map((record) => {
                         const editable = canEditRecord(record);
                         return (
-                          <tr key={record.serial_number} className={editable ? 'hover:bg-slate-50' : 'hover:bg-slate-100 opacity-75'}>
+                          <tr key={record.serial_number} className={`${editable ? 'hover:bg-slate-50' : 'hover:bg-slate-100 opacity-75'} h-16`}>
                             <td className="px-4 py-3">
                               <input type="checkbox" checked={selectedRecords.includes(record.serial_number)} onChange={() => handleSelectOne(record.serial_number)} className="w-4 h-4 rounded" />
                             </td>
@@ -334,15 +414,18 @@ export default function DBRecords() {
                             </td>
                             <td className="px-4 py-3 text-sm text-slate-800 font-medium">{record.contact_name}</td>
                             <td className="px-4 py-3">
+                              <p className="text-xs text-slate-600 whitespace-nowrap">{record.mobile_number || '—'}</p>
+                            </td>
+                            <td className="px-4 py-3">
                               <p className="text-xs text-slate-600 truncate">{record.email || '—'}</p>
                             </td>
                             <td className="px-4 py-3">
-                              <span className={`px-3 py-1 text-xs font-bold rounded-full ${DATA_STATUS_COLORS[record.data_status]}`}>
+                              <span className={`px-3 py-1 text-xs font-bold rounded-full inline-block whitespace-nowrap ${DATA_STATUS_COLORS[record.data_status]}`}>
                                 {record.data_status_display}
                               </span>
                             </td>
                             <td className="px-4 py-3">
-                              <span className={`px-3 py-1 text-xs font-bold rounded-full ${EMAIL_VALIDATION_COLORS[record.email_validation]}`}>
+                              <span className={`px-3 py-1 text-xs font-bold rounded-full inline-block whitespace-nowrap ${EMAIL_VALIDATION_COLORS[record.email_validation]}`}>
                                 {record.email_validation_display}
                               </span>
                             </td>
@@ -352,7 +435,7 @@ export default function DBRecords() {
                                 {record.created_by_name && <p className="text-xs text-slate-500">by {record.created_by_name}</p>}
                               </div>
                             </td>
-                            <td className="px-4 py-3 text-sm text-slate-600">{record.db_date ? new Date(record.db_date).toLocaleDateString('en-US', {month: 'short', day: 'numeric'}) : '—'}</td>
+                            <td className="px-4 py-3 text-sm text-slate-600 whitespace-nowrap">{record.db_date ? new Date(record.db_date).toLocaleDateString('en-US', {month: 'short', day: 'numeric'}) : '—'}</td>
                             <td className="px-4 py-3 text-right">
                               <div className="flex items-center justify-end gap-2">
                                 <button 

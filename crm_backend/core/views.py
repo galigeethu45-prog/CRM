@@ -1166,9 +1166,13 @@ class DBRecordViewSet(viewsets.ModelViewSet):
     def perform_create(self, serializer):
         """Auto-assign created_by and bde to logged-in user"""
         if 'bde' not in serializer.validated_data or not serializer.validated_data.get('bde'):
-            serializer.save(bde=self.request.user, created_by=self.request.user)
+            instance = serializer.save(bde=self.request.user, created_by=self.request.user)
         else:
-            serializer.save(created_by=self.request.user)
+            instance = serializer.save(created_by=self.request.user)
+        
+        # Force recalculation of data_status by calling save again
+        # This ensures _calculate_data_status() is called with all validated data
+        instance.save()
     
     def perform_update(self, serializer):
         """Update with RBAC check via permission class"""
@@ -1226,6 +1230,9 @@ class DBRecordViewSet(viewsets.ModelViewSet):
     def bulk_upload(self, request):
         """
         Bulk upload DB Records from CSV/Excel file.
+        Supports:
+        - assign_to: 'SELF' or BDE username (assigns to that BDE)
+        - use_today_date: 'true' (auto-set db_date to today)
         """
         file = request.FILES.get('file')
         if not file:
@@ -1233,6 +1240,23 @@ class DBRecordViewSet(viewsets.ModelViewSet):
         
         import csv
         import io
+        from datetime import datetime
+        
+        # Get assignment preference
+        assign_to = request.data.get('assign_to', 'SELF')
+        use_today_date = request.data.get('use_today_date', 'true') == 'true'
+        
+        # Determine which user to assign to
+        if assign_to == 'SELF':
+            assigned_bde = request.user
+        else:
+            # Try to find the BDE by username
+            try:
+                assigned_bde = User.objects.get(username=assign_to)
+            except User.DoesNotExist:
+                return response.Response({
+                    'error': f'BDE user "{assign_to}" not found'
+                }, status=status.HTTP_400_BAD_REQUEST)
         
         try:
             decoded_file = file.read().decode('utf-8')
@@ -1244,6 +1268,16 @@ class DBRecordViewSet(viewsets.ModelViewSet):
             
             for row_num, row in enumerate(reader, start=2):
                 try:
+                    # Prepare db_date
+                    db_date = None
+                    if use_today_date:
+                        db_date = datetime.now().date()
+                    elif row.get('db_date'):
+                        try:
+                            db_date = datetime.strptime(row.get('db_date'), '%Y-%m-%d').date()
+                        except:
+                            pass
+                    
                     DBRecord.objects.create(
                         company_name=row.get('company_name', ''),
                         website=row.get('website', ''),
@@ -1259,7 +1293,8 @@ class DBRecordViewSet(viewsets.ModelViewSet):
                         mobile_number=row.get('mobile_number', ''),
                         direct_number=row.get('direct_number', ''),
                         linkedin=row.get('linkedin', ''),
-                        bde=request.user,
+                        db_date=db_date,
+                        bde=assigned_bde,
                         created_by=request.user
                     )
                     records_created += 1
@@ -1267,7 +1302,7 @@ class DBRecordViewSet(viewsets.ModelViewSet):
                     errors.append(f"Row {row_num}: {str(e)}")
             
             return response.Response({
-                'detail': f'Successfully imported {records_created} DB Records.',
+                'detail': f'Successfully imported {records_created} DB Records. Assigned to: {assigned_bde.get_full_name() or assigned_bde.username}.',
                 'errors': errors if errors else None
             }, status=status.HTTP_201_CREATED)
             

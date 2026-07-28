@@ -375,7 +375,7 @@ class DBRecordSerializer(serializers.ModelSerializer):
         model = DBRecord
         fields = '__all__'
         read_only_fields = ('serial_number', 'lead_number', 'email_validation', 'data_status', 
-                           'db_date', 'is_converted_to_lead', 'converted_lead', 'created_at', 'updated_at')
+                           'is_converted_to_lead', 'converted_lead', 'created_at', 'updated_at')
     
     def get_bde_name(self, obj):
         if obj.bde:

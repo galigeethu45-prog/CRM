@@ -462,7 +462,7 @@ class DBRecord(models.Model):
     data_status = models.CharField(max_length=20, choices=DATA_STATUS_CHOICES, default='NO_RECORD')
     
     # Ownership & Tracking
-    db_date = models.DateField(auto_now_add=True)
+    db_date = models.DateField(blank=True, null=True)
     bde = models.ForeignKey(User, related_name='db_records', on_delete=models.SET_NULL, null=True, blank=True)
     created_by = models.ForeignKey(User, related_name='dbrecord_created_by', on_delete=models.SET_NULL, null=True, blank=True, help_text="User who created this record")
     

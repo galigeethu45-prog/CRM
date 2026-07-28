@@ -23,6 +23,7 @@ export default function DBRecordModal({ isOpen, onClose, onSuccess, record }) {
     direct_number: '',
     linkedin: '',
     bde: '', // Add BDE field for admin assignment
+    db_date: new Date().toISOString().split('T')[0], // Auto-set to today
   });
 
   useEffect(() => {
@@ -61,9 +62,10 @@ export default function DBRecordModal({ isOpen, onClose, onSuccess, record }) {
         direct_number: record.direct_number || '',
         linkedin: record.linkedin || '',
         bde: record.bde || '',
+        db_date: record.db_date || new Date().toISOString().split('T')[0],
       });
     } else {
-      // Reset form for new record
+      // Reset form for new record with today's date
       setFormData({
         company_name: '',
         website: '',
@@ -81,6 +83,7 @@ export default function DBRecordModal({ isOpen, onClose, onSuccess, record }) {
         direct_number: '',
         linkedin: '',
         bde: '',
+        db_date: new Date().toISOString().split('T')[0], // Always set to today for new records
       });
     }
   }, [record, isOpen]);
@@ -100,7 +103,14 @@ export default function DBRecordModal({ isOpen, onClose, onSuccess, record }) {
     // Prepare data - ensure URLs have proper format
     const submitData = { ...formData };
     
-    console.log('Original formData.bde:', formData.bde, 'Type:', typeof formData.bde);
+    console.log('FormData before submit:', formData);
+    console.log('db_date value:', formData.db_date, 'Type:', typeof formData.db_date);
+    
+    // CRITICAL: Ensure db_date is always sent
+    if (!submitData.db_date) {
+      submitData.db_date = new Date().toISOString().split('T')[0];
+      console.log('db_date was empty, setting to today:', submitData.db_date);
+    }
     
     // Add http:// to website if not present and field is not empty
     if (submitData.website && !submitData.website.startsWith('http')) {
@@ -123,9 +133,9 @@ export default function DBRecordModal({ isOpen, onClose, onSuccess, record }) {
       delete submitData.bde;
     }
     
-    // Convert empty strings to null for optional fields (except bde which we handled above)
+    // Convert empty strings to null for optional fields (except bde and db_date which we handled above)
     Object.keys(submitData).forEach(key => {
-      if (key !== 'bde' && submitData[key] === '') {
+      if (key !== 'bde' && key !== 'db_date' && submitData[key] === '') {
         submitData[key] = null;
       }
     });
@@ -372,9 +382,9 @@ export default function DBRecordModal({ isOpen, onClose, onSuccess, record }) {
               <div>
                 <h3 className="text-lg font-bold text-slate-800 mb-4 flex items-center gap-2">
                   <span className="w-1 h-6 bg-primary-500 rounded-full"></span>
-                  Assignment (Admin Only)
+                  Assignment & Date
                 </h3>
-                <div className="grid grid-cols-1 gap-4">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div>
                     <label className="block text-sm font-medium text-slate-700 mb-2">
                       Assign to BDE
@@ -396,19 +406,21 @@ export default function DBRecordModal({ isOpen, onClose, onSuccess, record }) {
                       Leave empty to auto-assign to yourself. Admins can assign to any BDE.
                     </p>
                   </div>
-                  {record && record.db_date && (
-                    <div>
-                      <label className="block text-sm font-medium text-slate-700 mb-2">
-                        DB Date (Created On)
-                      </label>
-                      <input
-                        type="text"
-                        value={new Date(record.db_date).toLocaleDateString()}
-                        disabled
-                        className="w-full px-4 py-2 border border-slate-300 rounded-lg bg-slate-50 text-slate-600"
-                      />
-                    </div>
-                  )}
+                  <div>
+                    <label className="block text-sm font-medium text-slate-700 mb-2">
+                      DB Date (Creation Date) <span className="text-red-500">*</span>
+                    </label>
+                    <input
+                      type="date"
+                      name="db_date"
+                      value={formData.db_date}
+                      onChange={handleChange}
+                      className="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+                    />
+                    <p className="text-xs text-slate-500 mt-1">
+                      Auto-set to today. Change if needed.
+                    </p>
+                  </div>
                 </div>
               </div>
             </div>
