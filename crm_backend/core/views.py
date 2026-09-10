@@ -24,6 +24,26 @@ from .models import (
 
 User = get_user_model()
 
+def decode_uploaded_file(file):
+    """
+    Helper function to decode uploaded files with multiple encoding fallbacks.
+    Tries UTF-8 first, then Latin-1, then CP1252 (Windows encoding).
+    Also normalizes line endings to handle CSV files from different systems.
+    """
+    try:
+        content = file.read().decode('utf-8')
+    except UnicodeDecodeError:
+        file.seek(0)
+        try:
+            content = file.read().decode('latin-1')
+        except UnicodeDecodeError:
+            file.seek(0)
+            content = file.read().decode('cp1252', errors='replace')
+    
+    # Normalize line endings (handle Windows \r\n, Unix \n, and Mac \r)
+    content = content.replace('\r\n', '\n').replace('\r', '\n')
+    return content
+
 class UserViewSet(viewsets.ModelViewSet):
     queryset = User.objects.all().order_by('-is_active', 'username')
     serializer_class = UserSerializer
@@ -1250,24 +1270,65 @@ class DBRecordViewSet(viewsets.ModelViewSet):
         if assign_to == 'SELF':
             assigned_bde = request.user
         else:
-            # Try to find the BDE by username
+            # Try to find the BDE by username, email, or full name
             try:
-                assigned_bde = User.objects.get(username=assign_to)
+                assigned_bde = User.objects.get(
+                    Q(username=assign_to) | 
+                    Q(email=assign_to) | 
+                    Q(first_name__iexact=assign_to) |
+                    Q(last_name__iexact=assign_to)
+                )
+            except User.MultipleObjectsReturned:
+                # If multiple matches, try exact match on email first
+                try:
+                    assigned_bde = User.objects.get(email=assign_to)
+                except User.DoesNotExist:
+                    return response.Response({
+                        'error': f'Multiple users found for "{assign_to}". Please use email instead.'
+                    }, status=status.HTTP_400_BAD_REQUEST)
             except User.DoesNotExist:
-                return response.Response({
-                    'error': f'BDE user "{assign_to}" not found'
-                }, status=status.HTTP_400_BAD_REQUEST)
+                # Try matching full name (first + last)
+                name_parts = assign_to.split(' ', 1)
+                if len(name_parts) == 2:
+                    try:
+                        assigned_bde = User.objects.get(
+                            first_name__iexact=name_parts[0],
+                            last_name__iexact=name_parts[1]
+                        )
+                    except User.DoesNotExist:
+                        return response.Response({
+                            'error': f'BDE user "{assign_to}" not found'
+                        }, status=status.HTTP_400_BAD_REQUEST)
+                else:
+                    return response.Response({
+                        'error': f'BDE user "{assign_to}" not found'
+                    }, status=status.HTTP_400_BAD_REQUEST)
         
         try:
-            decoded_file = file.read().decode('utf-8')
+            # Try UTF-8 first, then fall back to other encodings
+            decoded_file = decode_uploaded_file(file)
+            
             io_string = io.StringIO(decoded_file)
-            reader = csv.DictReader(io_string)
+            # Use QUOTE_ALL to handle fields with newlines properly
+            reader = csv.DictReader(io_string, skipinitialspace=True)
             
             records_created = 0
             errors = []
             
+            # Debug: Check headers
+            headers = reader.fieldnames
+            print(f"CSV Headers: {headers}")
+            
             for row_num, row in enumerate(reader, start=2):
                 try:
+                    # Debug: Print first row
+                    if row_num == 2:
+                        print(f"First row data: {row}")
+                    
+                    # Skip empty rows
+                    if not row.get('company_name', '').strip():
+                        continue
+                    
                     # Prepare db_date
                     db_date = None
                     if use_today_date:
@@ -1278,34 +1339,56 @@ class DBRecordViewSet(viewsets.ModelViewSet):
                         except:
                             pass
                     
+                    # Parse employee_count safely
+                    employee_count = None
+                    if row.get('employee_count', '').strip():
+                        try:
+                            employee_count = int(row.get('employee_count').strip())
+                        except (ValueError, AttributeError):
+                            pass
+                    
                     DBRecord.objects.create(
-                        company_name=row.get('company_name', ''),
-                        website=row.get('website', ''),
-                        industry=row.get('industry', ''),
-                        location=row.get('location', ''),
-                        country=row.get('country', ''),
-                        revenue=row.get('revenue', ''),
-                        employee_count=int(row.get('employee_count', 0)) if row.get('employee_count') else None,
-                        erp_system=row.get('erp_system', ''),
-                        contact_name=row.get('contact_name', ''),
-                        designation=row.get('designation', ''),
-                        email=row.get('email', ''),
-                        mobile_number=row.get('mobile_number', ''),
-                        direct_number=row.get('direct_number', ''),
-                        linkedin=row.get('linkedin', ''),
+                        company_name=row.get('company_name', '').strip(),
+                        website=row.get('website', '').strip(),
+                        industry=row.get('industry', '').strip(),
+                        location=row.get('location', '').strip(),
+                        country=row.get('country', '').strip(),
+                        revenue=row.get('revenue', '').strip(),
+                        employee_count=employee_count,
+                        erp_system=row.get('erp_system', '').strip(),
+                        contact_name=row.get('contact_name', '').strip(),
+                        designation=row.get('designation', '').strip(),
+                        email=row.get('email', '').strip(),
+                        mobile_number=row.get('mobile_number', '').strip(),
+                        direct_number=row.get('direct_number', '').strip(),
+                        linkedin=row.get('linkedin', '').strip(),
                         db_date=db_date,
                         bde=assigned_bde,
                         created_by=request.user
                     )
                     records_created += 1
                 except Exception as e:
-                    errors.append(f"Row {row_num}: {str(e)}")
+                    error_msg = f"Row {row_num} ({row.get('company_name', 'Unknown')}): {str(e)}"
+                    print(f"Error: {error_msg}")
+                    errors.append(error_msg)
+            
+            print(f"Total records created: {records_created}")
+            print(f"Total errors: {len(errors)}")
+            
+            if records_created == 0 and len(errors) == 0:
+                return response.Response({
+                    'error': 'No valid records found in the CSV file. Please check the file format and column headers.'
+                }, status=status.HTTP_400_BAD_REQUEST)
             
             return response.Response({
                 'detail': f'Successfully imported {records_created} DB Records. Assigned to: {assigned_bde.get_full_name() or assigned_bde.username}.',
                 'errors': errors if errors else None
             }, status=status.HTTP_201_CREATED)
             
+        except UnicodeDecodeError as e:
+            return response.Response({
+                'error': f'File encoding error: Unable to read the file. Please save the CSV as UTF-8 encoding. Error: {str(e)}'
+            }, status=status.HTTP_400_BAD_REQUEST)
         except Exception as e:
             return response.Response({
                 'error': f'File processing error: {str(e)}'
@@ -1342,6 +1425,75 @@ class OutreachPipelineViewSet(viewsets.ModelViewSet):
             assigned_to=instance.db_record.bde or self.request.user,
             description=f"First outreach for {instance.db_record.company_name}. Method: {instance.get_first_outreach_method_display() if instance.first_outreach_method else 'N/A'}. Subject: {instance.first_outreach_subject or 'N/A'}"
         )
+    
+    @action(detail=False, methods=['post'])
+    def bulk_upload(self, request):
+        """
+        Bulk upload Outreach records from CSV file.
+        CSV columns: db_record_lead_number, first_outreach_method, first_outreach_subject, first_outreach_date, first_outreach_notes, status
+        """
+        file = request.FILES.get('file')
+        if not file:
+            return response.Response({'error': 'No file uploaded'}, status=status.HTTP_400_BAD_REQUEST)
+        
+        import csv
+        import io
+        from datetime import datetime
+        
+        try:
+            decoded_file = decode_uploaded_file(file)
+            io_string = io.StringIO(decoded_file)
+            reader = csv.DictReader(io_string, skipinitialspace=True)
+            
+            records_created = 0
+            errors = []
+            
+            for row_num, row in enumerate(reader, start=2):
+                try:
+                    # Find the DB Record by lead number
+                    lead_number = row.get('db_record_lead_number', '').strip()
+                    if not lead_number:
+                        errors.append(f"Row {row_num}: Missing db_record_lead_number")
+                        continue
+                    
+                    try:
+                        db_record = DBRecord.objects.get(lead_number=lead_number)
+                    except DBRecord.DoesNotExist:
+                        errors.append(f"Row {row_num}: DB Record '{lead_number}' not found")
+                        continue
+                    
+                    # Parse date
+                    outreach_date = None
+                    if row.get('first_outreach_date'):
+                        try:
+                            outreach_date = datetime.strptime(row.get('first_outreach_date'), '%Y-%m-%d').date()
+                        except:
+                            outreach_date = datetime.now().date()
+                    else:
+                        outreach_date = datetime.now().date()
+                    
+                    OutreachPipeline.objects.create(
+                        db_record=db_record,
+                        first_outreach_method=row.get('first_outreach_method', 'CALL').upper(),
+                        first_outreach_subject=row.get('first_outreach_subject', ''),
+                        first_outreach_date=outreach_date,
+                        first_outreach_notes=row.get('first_outreach_notes', ''),
+                        status=row.get('status', 'FRESH').upper(),
+                        created_by=request.user
+                    )
+                    records_created += 1
+                except Exception as e:
+                    errors.append(f"Row {row_num}: {str(e)}")
+            
+            return response.Response({
+                'detail': f'Successfully imported {records_created} Outreach records.',
+                'errors': errors if errors else None
+            }, status=status.HTTP_201_CREATED)
+            
+        except Exception as e:
+            return response.Response({
+                'error': f'File processing error: {str(e)}'
+            }, status=status.HTTP_400_BAD_REQUEST)
 
 
 class FollowUpViewSet(viewsets.ModelViewSet):
@@ -1389,6 +1541,75 @@ class FollowUpViewSet(viewsets.ModelViewSet):
                 assigned_to=self.request.user,
                 description=f"Follow up with {instance.company_name}. Last response: {instance.get_response_display()}. Next action: {instance.next_action or 'N/A'}"
             )
+    
+    @action(detail=False, methods=['post'])
+    def bulk_upload(self, request):
+        """
+        Bulk upload Follow-up records from CSV file.
+        CSV columns: db_record_lead_number, followup_date, followup_method, followup_priority, notes
+        """
+        file = request.FILES.get('file')
+        if not file:
+            return response.Response({'error': 'No file uploaded'}, status=status.HTTP_400_BAD_REQUEST)
+        
+        import csv
+        import io
+        from datetime import datetime
+        
+        try:
+            decoded_file = decode_uploaded_file(file)
+            io_string = io.StringIO(decoded_file)
+            reader = csv.DictReader(io_string, skipinitialspace=True)
+            
+            records_created = 0
+            errors = []
+            
+            for row_num, row in enumerate(reader, start=2):
+                try:
+                    # Find the DB Record by lead number
+                    lead_number = row.get('db_record_lead_number', '').strip()
+                    if not lead_number:
+                        errors.append(f"Row {row_num}: Missing db_record_lead_number")
+                        continue
+                    
+                    try:
+                        db_record = DBRecord.objects.get(lead_number=lead_number)
+                    except DBRecord.DoesNotExist:
+                        errors.append(f"Row {row_num}: DB Record '{lead_number}' not found")
+                        continue
+                    
+                    # Parse date
+                    followup_date = None
+                    if row.get('followup_date'):
+                        try:
+                            followup_date = datetime.strptime(row.get('followup_date'), '%Y-%m-%d').date()
+                        except:
+                            followup_date = datetime.now().date()
+                    else:
+                        followup_date = datetime.now().date()
+                    
+                    FollowUp.objects.create(
+                        db_record=db_record,
+                        followup_date=followup_date,
+                        followup_method=row.get('followup_method', 'CALL').upper(),
+                        followup_priority=row.get('followup_priority', 'MEDIUM').upper(),
+                        notes=row.get('notes', ''),
+                        bde=request.user,
+                        created_by=request.user
+                    )
+                    records_created += 1
+                except Exception as e:
+                    errors.append(f"Row {row_num}: {str(e)}")
+            
+            return response.Response({
+                'detail': f'Successfully imported {records_created} Follow-up records.',
+                'errors': errors if errors else None
+            }, status=status.HTTP_201_CREATED)
+            
+        except Exception as e:
+            return response.Response({
+                'error': f'File processing error: {str(e)}'
+            }, status=status.HTTP_400_BAD_REQUEST)
     
     @action(detail=False, methods=['get'])
     def due_today(self, request):

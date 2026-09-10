@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
-import { Phone, Search, Plus, Loader2, Edit, Trash2, Lock } from 'lucide-react';
+import { Phone, Search, Plus, Loader2, Edit, Trash2, Lock, Download, Upload } from 'lucide-react';
 import axiosInstance from '../api/axios';
 import OutreachModal from '../components/modals/OutreachModal';
 import { useConfirm } from '../components/ConfirmProvider';
@@ -105,16 +105,64 @@ export default function OutreachPipeline() {
           </h1>
           <p className="text-slate-500 mt-1">Track first contact attempts and outreach status.</p>
         </div>
-        <button
-          onClick={() => {
-            setEditingOutreach(null);
-            setIsModalOpen(true);
-          }}
-          className="glass-button-primary flex items-center gap-2"
-        >
-          <Plus size={18} />
-          <span>New Outreach</span>
-        </button>
+        <div className="flex items-center gap-2">
+          <button 
+            onClick={() => {
+              const link = document.createElement("a");
+              link.href = "/outreach_import_template.csv";
+              link.download = "outreach_import_template.csv";
+              document.body.appendChild(link);
+              link.click();
+              document.body.removeChild(link);
+            }}
+            className="glass-button flex items-center gap-2"
+          >
+            <Download size={18} />
+            <span>Template</span>
+          </button>
+          
+          <div className="relative">
+            <input 
+              type="file" 
+              accept=".csv"
+              className="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10"
+              onChange={async (e) => {
+                const file = e.target.files?.[0];
+                if (!file) return;
+                try {
+                  setLoading(true);
+                  const formData = new FormData();
+                  formData.append('file', file);
+                  const response = await axiosInstance.post('outreach-pipeline/bulk_upload/', formData, {
+                    headers: { 'Content-Type': 'multipart/form-data' }
+                  });
+                  addToast(response.data.detail || 'Import successful', 'success');
+                  fetchOutreaches();
+                } catch (err) {
+                  addToast("Import failed: " + (err.response?.data?.error || err.message), 'error');
+                } finally {
+                  setLoading(false);
+                  e.target.value = '';
+                }
+              }}
+            />
+            <button className="glass-button flex items-center gap-2 pointer-events-none">
+              <Upload size={18} />
+              <span>Import</span>
+            </button>
+          </div>
+
+          <button
+            onClick={() => {
+              setEditingOutreach(null);
+              setIsModalOpen(true);
+            }}
+            className="glass-button-primary flex items-center gap-2"
+          >
+            <Plus size={18} />
+            <span>New Outreach</span>
+          </button>
+        </div>
       </div>
 
       {/* RBAC Legend for Sales Reps */}

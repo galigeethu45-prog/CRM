@@ -6,6 +6,7 @@ import {
 } from 'lucide-react';
 import axiosInstance from '../api/axios';
 import DBRecordModal from '../components/modals/DBRecordModal';
+import BDEAssignmentModal from '../components/modals/BDEAssignmentModal';
 import { useConfirm } from '../components/ConfirmProvider';
 import { useToast } from '../components/Toast';
 import { usePermissions } from '../hooks/usePermissions';
@@ -39,10 +40,32 @@ export default function DBRecords() {
   const { confirm } = useConfirm();
   const { addToast } = useToast();
   const { canEditRecord, canDeleteRecord } = usePermissions();
+  
+  // For bulk import BDE assignment
+  const [showBDEModal, setShowBDEModal] = useState(false);
+  const [pendingFile, setPendingFile] = useState(null);
+  const [availableBDEs, setAvailableBDEs] = useState([]);
 
   useEffect(() => {
     fetchRecords();
+    fetchBDEList();
   }, []);
+
+  const fetchBDEList = async () => {
+    try {
+      const response = await axiosInstance.get('users/');
+      // Filter only Sales Reps and store as {email, displayName}
+      const bdes = response.data
+        .filter(user => user.role === 'SALES_REP' && user.is_active)
+        .map(user => ({
+          email: user.email,
+          displayName: user.full_name || user.email
+        }));
+      setAvailableBDEs(bdes);
+    } catch (error) {
+      console.error("Error fetching BDE list:", error);
+    }
+  };
 
   const fetchRecords = async () => {
     try {
@@ -108,6 +131,46 @@ export default function DBRecords() {
       } catch (error) {
         addToast('Error converting: ' + (error.response?.data?.detail || error.message), 'error');
       }
+    }
+  };
+
+  // Handle bulk import with BDE assignment
+  const handleBulkImport = async (assignTo) => {
+    if (!pendingFile) return;
+    
+    try {
+      setLoading(true);
+      const formData = new FormData();
+      formData.append('file', pendingFile);
+      formData.append('assign_to', assignTo);
+      formData.append('use_today_date', 'true');
+      
+      const response = await axiosInstance.post('db-records/bulk_upload/', formData, {
+        headers: { 'Content-Type': 'multipart/form-data' }
+      });
+      
+      // Show success message
+      addToast(response.data.detail || 'Import successful', 'success');
+      
+      // Show errors if any
+      if (response.data.errors && response.data.errors.length > 0) {
+        console.log('Import errors:', response.data.errors);
+        response.data.errors.slice(0, 3).forEach(err => {
+          addToast(err, 'warning');
+        });
+      }
+      
+      // Refresh records after a short delay to ensure backend commits
+      await new Promise(resolve => setTimeout(resolve, 500));
+      await fetchRecords();
+      
+    } catch (err) {
+      console.error('Import error:', err);
+      const errorMsg = err.response?.data?.error || err.response?.data?.detail || err.message;
+      addToast("Import failed: " + errorMsg, 'error');
+    } finally {
+      setLoading(false);
+      setPendingFile(null);
     }
   };
 
@@ -268,39 +331,13 @@ export default function DBRecords() {
                 type="file" 
                 accept=".csv"
                 className="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10"
-                onChange={async (e) => {
+                onChange={(e) => {
                   const file = e.target.files?.[0];
-                  if (!file) return;
-                  
-                  // Show import dialog for BDE assignment
-                  const bdeOptions = uniqueBDEs.map(bde => ({ value: bde, label: bde }));
-                  const selfOption = { value: 'SELF', label: 'Assign to Me' };
-                  
-                  // Simple prompt - you'll see we'll improve this with a better modal
-                  const assignTo = window.prompt(
-                    `Assign imported records to BDE or Self?\n\nOptions:\n${bdeOptions.map(b => b.label).join('\n')}\nASSIGN TO SELF\n\nEnter your choice:`,
-                    'ASSIGN TO SELF'
-                  );
-                  
-                  if (!assignTo) return;
-                  
-                  try {
-                    setLoading(true);
-                    const formData = new FormData();
-                    formData.append('file', file);
-                    formData.append('assign_to', assignTo === 'ASSIGN TO SELF' ? 'SELF' : assignTo);
-                    formData.append('use_today_date', 'true');
-                    
-                    const response = await axiosInstance.post('db-records/bulk_upload/', formData, {
-                      headers: { 'Content-Type': 'multipart/form-data' }
-                    });
-                    addToast(response.data.detail, 'success');
-                    fetchRecords();
-                  } catch (err) {
-                    addToast("Import failed", 'error');
-                  } finally {
-                    setLoading(false);
+                  if (file) {
+                    setPendingFile(file);
+                    setShowBDEModal(true);
                   }
+                  e.target.value = ''; // Reset input
                 }}
               />
               <button className="text-sm px-4 py-2 border-2 border-slate-400 text-slate-700 rounded-full hover:bg-slate-100 flex items-center gap-2 pointer-events-none font-medium transition-all">
@@ -534,6 +571,13 @@ export default function DBRecords() {
         onClose={() => { setIsModalOpen(false); setEditingRecord(null); }}
         onSuccess={fetchRecords}
         record={editingRecord}
+      />
+      
+      <BDEAssignmentModal 
+        isOpen={showBDEModal}
+        onClose={() => { setShowBDEModal(false); setPendingFile(null); }}
+        onConfirm={handleBulkImport}
+        bdeList={availableBDEs}
       />
     </div>
   );

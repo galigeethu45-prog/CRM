@@ -1,0 +1,3 @@
+db_record_lead_number,first_outreach_method,first_outreach_subject,first_outreach_date,first_outreach_notes,status
+DBR-0001,CALL,Initial Contact Call,2026-07-28,Called to introduce our services,CONNECTED
+DBR-0002,EMAIL,Product Introduction,2026-07-28,Sent detailed product brochure,FRESH

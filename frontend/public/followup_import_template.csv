@@ -1,0 +1,3 @@
+db_record_lead_number,followup_date,followup_method,followup_priority,notes
+DBR-0001,2026-07-30,CALL,HIGH,Follow up on proposal discussion
+DBR-0002,2026-07-31,EMAIL,MEDIUM,Send pricing details
